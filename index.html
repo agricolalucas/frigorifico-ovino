@@ -295,10 +295,28 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 @media(max-width:860px){.salesTotals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.salesFilters{width:100%}.salesFilters input,.salesFilters select{width:100%}}
 .stockWorkflows .stockProduction{margin:0}
+
+.adminLoginScreen{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 20% 0%,#e9f4e4 0%,transparent 62%),#f2f6f1}
+.adminLoginCard{width:min(100%,410px);padding:26px;background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px #17342a12}
+.adminLoginCard .brand{padding:0;margin-bottom:20px}.adminLoginCard .brand small{color:var(--muted)}
+.adminLoginCard h1{font-size:26px;margin-bottom:14px}.adminLoginCard form{display:grid;gap:11px}
+.adminLoginCard .primary{margin-top:3px}.adminLoginCard [role=status]{font-size:13px;color:#943725}.adminLoginCard [role=status]:empty{display:none}
 </style>
 </head>
 <body>
-<div class="shell">
+<section class="adminLoginScreen" id="adminLoginScreen" aria-labelledby="adminLoginTitle">
+<div class="adminLoginCard">
+<div class="brand"><span class="brandmark" aria-hidden="true">❄</span><div><strong>Frigorífico Ovino</strong><small>Controle de estoque</small></div></div>
+<h1 id="adminLoginTitle">Acesso do administrador</h1>
+<form id="adminLogin">
+<label class="field">E-mail<input name="email" type="email" autocomplete="username" required></label>
+<label class="field">Senha<input name="password" type="password" autocomplete="current-password" required></label>
+<button id="adminLoginSubmit" class="primary" type="submit" disabled>Entrar</button>
+<p id="adminLoginStatus" role="status"></p>
+</form>
+</div>
+</section>
+<div class="shell" id="ovinoApp" hidden>
 <aside class="sidebar">
 <div class="brand"><span class="brandmark" aria-hidden="true">❄</span><div><strong>Frigorífico Ovino</strong><small>Controle de estoque</small></div></div>
 <nav aria-label="Navegação principal">
@@ -310,7 +328,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </nav><div class="local">Registros salvos neste navegador.</div>
 </aside>
 <main class="main">
-<div class="top"><span>Operação frigorífica</span></div>
+<div class="top"><span>Operação frigorífica</span><button id="adminLogout" class="redirect" type="button">Sair</button></div>
 <div class="body">
 <div class="heading"><div><h1 id="pageTitle">Estoque e lotes</h1><p id="pageDescription">Acompanhe carcaças, cortes e validade por câmara.</p></div>
 <div class="actions" id="stockActions"><button type="button" id="openCutForm" data-open="cut">Registrar produção de cortes</button><button type="button" data-open="out">Registrar saída</button><button type="button" data-open="labelOut">Carregar por etiqueta</button><button type="button" class="primary" data-open="in">+ Nova entrada</button></div><button type="button" class="primary" id="newPurchase" data-open="purchase" hidden>+ Nova nota de compra</button><button type="button" class="primary" id="newRegistry" data-new-registry hidden>+ Novo cadastro</button></div>
@@ -466,6 +484,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </form></dialog>
 <script>
 'use strict';
+(() => {
+function startOvino() {
 const $ = id => document.getElementById(id);
 const formatKg = grams => (grams / 1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3}) + ' kg';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -3098,6 +3118,132 @@ $('salesQuery').addEventListener('input',renderStockSales);
 $('salesStatus').addEventListener('change',renderStockSales);
 $('notice').textContent = storageWarning;
 render();
+}
+
+const authConfig = {"url":"https://zueiatlyevcawqomkjht.supabase.co","publishableKey":"sb_publishable_exCio4AlsarFIhc8d_1mmw_ZrtXz2Ah"};
+const loginScreen = document.getElementById('adminLoginScreen');
+const loginForm = document.getElementById('adminLogin');
+const loginStatus = document.getElementById('adminLoginStatus');
+const loginSubmit = document.getElementById('adminLoginSubmit');
+const accessKey = 'frigorifico-ovino-admin-session';
+let activeSession;
+let expirationTimer;
+
+async function authRequest(path,{token,body,method='GET'}={}) {
+  const headers = {apikey:authConfig.publishableKey};
+  if (token) headers.Authorization = 'Bearer '+token;
+  if (body) headers['Content-Type'] = 'application/json';
+  return fetch(authConfig.url+'/auth/v1/'+path,{
+    method,headers,body:body?JSON.stringify(body):undefined,
+    cache:'no-store',signal:AbortSignal.timeout(10000)
+  });
+}
+
+async function verifyAdministrator(session) {
+  const response = await authRequest('user',{token:session.token});
+  if (!response.ok) return false;
+  const account = await response.json();
+  return account.app_metadata?.frigorifico_admin===true;
+}
+
+function clearAdminSession() {
+  try { sessionStorage.removeItem(accessKey); } catch {}
+}
+
+function enterApplication(session) {
+  activeSession = session;
+  try { sessionStorage.setItem(accessKey,JSON.stringify(session)); } catch {}
+  clearTimeout(expirationTimer);
+  expirationTimer = setTimeout(endAdminSession,Math.max(0,session.expiresAt-Date.now()));
+  loginForm.reset();
+  loginScreen.hidden = true;
+  startOvino();
+  document.getElementById('ovinoApp').hidden = false;
+}
+
+async function endAdminSession() {
+  if (!activeSession) return;
+  const {token} = activeSession;
+  activeSession = undefined;
+  clearTimeout(expirationTimer);
+  clearAdminSession();
+  document.getElementById('ovinoApp').hidden = true;
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  loginStatus.textContent = 'Encerrando a sessão…';
+  loginScreen.hidden = false;
+  try { await authRequest('logout?scope=local',{method:'POST',token}); } catch {}
+  location.reload();
+}
+
+loginForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (loginSubmit.disabled || activeSession) return;
+  loginSubmit.disabled = true;
+  loginStatus.textContent = 'Verificando acesso…';
+  const fields = new FormData(loginForm);
+  try {
+    const response = await authRequest('token?grant_type=password',{
+      method:'POST',body:{email:String(fields.get('email')).trim(),password:fields.get('password')}
+    });
+    if (!response.ok) {
+      loginStatus.textContent = response.status===429?'Muitas tentativas. Aguarde e tente novamente.':
+        response.status>=500?'O serviço de acesso está indisponível. Tente novamente.':'E-mail ou senha inválidos.';
+      return;
+    }
+    const result = await response.json();
+    const session = {token:result.access_token,expiresAt:Date.now()+result.expires_in*1000};
+    if (!session.token || !Number.isFinite(session.expiresAt) || !(await verifyAdministrator(session))) {
+      loginStatus.textContent = 'A conta precisa de acesso de administrador para entrar.';
+      return;
+    }
+    enterApplication(session);
+  } catch {
+    loginStatus.textContent = 'Não foi possível verificar o acesso. Confira a conexão e tente novamente.';
+  } finally {
+    loginForm.elements.password.value = '';
+    loginSubmit.disabled = false;
+  }
+});
+
+document.getElementById('adminLogout').addEventListener('click',endAdminSession);
+document.addEventListener('visibilitychange',async ()=>{
+  if (document.hidden || !activeSession) return;
+  try {
+    if (Date.now()>=activeSession.expiresAt || !(await verifyAdministrator(activeSession))) await endAdminSession();
+  } catch {
+    // The local session still expires normally if the network is temporarily unavailable.
+  }
+});
+
+async function restoreAdminSession() {
+  if (!authConfig.url || !authConfig.publishableKey) {
+    loginSubmit.disabled = true;
+    loginStatus.textContent = 'A autenticação de administrador ainda está em configuração.';
+    return;
+  }
+  let session;
+  try { session = JSON.parse(sessionStorage.getItem(accessKey)); } catch {}
+  if (!session?.token || !Number.isFinite(session.expiresAt) || session.expiresAt<=Date.now()) {
+    clearAdminSession();
+    loginSubmit.disabled = false;
+    return;
+  }
+  loginStatus.textContent = 'Verificando a sessão…';
+  try {
+    if (await verifyAdministrator(session)) {
+      enterApplication(session);
+      return;
+    }
+    clearAdminSession();
+    loginStatus.textContent = 'Entre novamente para acessar o sistema.';
+  } catch {
+    loginStatus.textContent = 'Não foi possível verificar a sessão. Tente entrar novamente.';
+  } finally {
+    loginSubmit.disabled = false;
+  }
+}
+restoreAdminSession();
+})();
 </script>
 </body>
 </html>
