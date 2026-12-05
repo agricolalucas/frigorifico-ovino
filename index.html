@@ -395,6 +395,20 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #salesOrderEditNotice{margin:0 0 10px;padding:8px 10px;border-radius:6px;background:#f2f5ed;font-size:13px}
 #salesOrderEditNotice:empty{display:none}
 #representativeFormError:empty{display:none}#representativePasswordHelp{font-weight:400;color:var(--muted)}
+.orders-sheet-wrap{max-height:min(65vh,680px)}
+.order-panel .orders-sheet{min-width:850px;background:#fff}
+.orders-sheet :is(th,td){padding:5px 8px;border-right:1px solid #e0e5eb;border-bottom:1px solid #e0e5eb;vertical-align:top;font-size:12px}
+.orders-sheet :is(th,td):last-child{border-right:0}
+.orders-sheet thead th{position:sticky;top:0;z-index:1;background:#e6f1fb;color:#264c69;white-space:nowrap}
+.orders-sheet tbody .sheet-alternate td{background:#f8fbfe}
+.orders-sheet tbody td small{overflow-wrap:anywhere}
+.orders-sheet .sheet-product{min-width:125px;overflow-wrap:anywhere}
+.orders-sheet .sheet-quantity,.orders-sheet .sheet-date,.orders-sheet .num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.orders-sheet .sheet-quantity{font-weight:650}
+.orders-sheet .order-actions{gap:4px}
+.orders-sheet .order-actions button{padding:3px 6px}
+.orders-sheet tfoot :is(th,td){background:#dcecf8;border-top:2px solid #98bdd7;color:#1c4d70;font-weight:750}
+#orderQuantityTotal span{display:block}
 </style>
 </head>
 <body>
@@ -512,9 +526,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <section class="panel order-panel">
 <div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
-<div class="tablewrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table">
-<thead><tr><th>Pedido / Data</th><th>Comprador</th><th class="order-items-heading">Produtos e quantidades</th><th>Entrega</th><th class="num">Total</th><th>Situação</th><th>Ações</th></tr></thead>
-<tbody id="ordersList"></tbody></table></div>
+<div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
+<thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+<tbody id="ordersList"></tbody>
+<tfoot id="ordersTotals" hidden><tr><th scope="row" colspan="3">Total dos pedidos exibidos</th><td id="orderQuantityTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
+</table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
 </section>
@@ -3670,17 +3686,51 @@ async function orderRequest(query,{method='GET',body,resource='ovino_sales_order
   return prefer.includes('return=minimal') || response.status===204 ? [] : response.json();
 }
 
+function orderSheetTotals(orders) {
+  const units = new Map();
+  let cents = 0;
+  for (const order of orders) {
+    cents += Math.round(Number(order.total)*100);
+    for (const item of order.items || []) {
+      const unit = item.unit;
+      const amount = Number(item.qty);
+      if (typeof unit!=='string' || !unit || !Number.isFinite(amount)) continue;
+      units.set(unit,(units.get(unit) || 0)+Math.round(amount*1000));
+    }
+  }
+  return {cents,units};
+}
+
 function renderOrders() {
   const list = orderElement('ordersList');
-  list.innerHTML = loadedOrders.map(order=>'<tr><td><strong>'+orderNumber(order)+
-    '</strong><small>'+orderDate.format(new Date(order.created_at))+'</small></td><td><strong>'+
-    orderEsc(order.buyer)+'</strong>'+(activeSession.role==='admin' ? '<small>Registrado por '+orderEsc(order.representative)+'</small>' : '')+
-    '</td><td>'+renderOrderProducts(order.items)+'</td><td>'+orderDay(order.delivery)+'</td><td class="num"><strong>'+orderMoney.format(order.total)+
-    '</strong></td><td><span class="badge '+(order.issued_at?'ok':'')+'">'+
-    (order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td><div class="order-actions"><button type="button" data-order-view="'+order.id+
-    '">Ver pedido</button>'+(canEditOrder(order)?'<button type="button" data-order-edit="'+order.id+'">Editar</button>':'')+
-    (activeSession.role==='admin' && order.issued_at ?
-    '<button type="button" data-order-note="'+order.id+'">Ver nota de venda</button>' : '')+'</div></td></tr>').join('');
+  list.innerHTML = loadedOrders.map((order,index)=>{
+    const items = order.items?.length ? order.items : [null];
+    const span = ' rowspan="'+items.length+'"';
+    const shade = index%2?' class="sheet-alternate"':'';
+    const identity = '<td'+span+'><strong>'+orderNumber(order)+
+      '</strong><small>'+orderDate.format(new Date(order.created_at))+'</small></td><td'+span+'><strong>'+
+      orderEsc(order.buyer)+'</strong>'+(activeSession.role==='admin' ?
+        '<small>Registrado por '+orderEsc(order.representative)+'</small>' : '')+'</td>';
+    const actions = '<td'+span+' class="sheet-date">'+orderDay(order.delivery)+'</td>'+
+      '<td'+span+' class="num"><strong>'+orderMoney.format(order.total)+'</strong></td>'+
+      '<td'+span+'><span class="badge '+(order.issued_at?'ok':'')+'">'+
+      (order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td'+span+'><div class="order-actions">'+
+      '<button type="button" data-order-view="'+orderEsc(order.id)+'">Ver pedido</button>'+
+      (canEditOrder(order)?'<button type="button" data-order-edit="'+orderEsc(order.id)+'">Editar</button>':'')+
+      (activeSession.role==='admin' && order.issued_at ?
+        '<button type="button" data-order-note="'+orderEsc(order.id)+'">Ver nota de venda</button>' : '')+'</div></td>';
+    return items.map((item,itemIndex)=>'<tr'+shade+'>'+
+      (itemIndex===0?identity:'')+
+      '<td class="sheet-product">'+(item?orderEsc(item.product):'—')+'</td>'+
+      '<td class="num sheet-quantity">'+(item?orderEsc(orderQty.format(item.qty)+' '+item.unit):'—')+'</td>'+
+      (itemIndex===0?actions:'')+'</tr>').join('');
+  }).join('');
+  const {cents,units} = orderSheetTotals(loadedOrders);
+  const totals = orderElement('ordersTotals');
+  totals.hidden = loadedOrders.length===0;
+  orderElement('orderQuantityTotal').innerHTML = [...units].map(([unit,amount])=>
+    '<span>'+orderEsc(orderQty.format(amount/1000)+' '+unit)+'</span>').join('') || '—';
+  orderElement('orderAmountTotal').textContent = orderMoney.format(cents/100);
 }
 
 async function loadOrders(append=false) {
