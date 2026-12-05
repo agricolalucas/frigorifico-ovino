@@ -394,6 +394,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-items-summary li strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 #salesOrderEditNotice{margin:0 0 10px;padding:8px 10px;border-radius:6px;background:#f2f5ed;font-size:13px}
 #salesOrderEditNotice:empty{display:none}
+#representativeFormError:empty{display:none}#representativePasswordHelp{font-weight:400;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -418,6 +419,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" data-view="cadastros">Cadastros</button>
 <button type="button" data-view="orders">Pedidos de venda</button>
 <button type="button" data-view="sales">Vendas</button>
+<button type="button" data-view="representatives">Representantes</button>
 <button type="button" data-view="expenses">Despesas</button>
 </nav><div class="local">Registros salvos neste navegador.</div>
 </aside>
@@ -516,15 +518,50 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
 </section>
+<section id="representatives" class="panel" hidden aria-labelledby="representativesTitle">
+<div class="panelhead order-toolbar"><h2 id="representativesTitle">Representantes</h2><button type="button" id="newRepresentative" class="primary">+ Novo representante</button></div>
+<p id="representativesStatus" class="order-message" role="status"></p>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Nome</th><th>E-mail de acesso</th><th>Cadastro</th></tr></thead><tbody id="representativesRows"></tbody></table></div>
+</section>
 </div></main></div>
 <section class="shell" id="representativeApp" hidden>
 <aside class="sidebar">
 <div class="brand frigovino-brand"><img class="frigovino-logo" alt="FrigOvino — Cordeiro Premium" width="587" height="448"><small>Portal do representante</small></div>
-<nav aria-label="Navegação principal"><button type="button" aria-current="true">Pedidos de venda</button></nav>
+<nav aria-label="Navegação principal">
+<button type="button" data-representative-view="orders" aria-current="true">Pedidos de venda</button>
+<button type="button" data-representative-view="sales" aria-current="false">Vendas</button>
+<button type="button" data-representative-view="clients" aria-current="false">Cadastros</button>
+</nav>
 </aside>
 <main class="main"><div class="top"><span>Portal do representante</span><button id="representativeLogout" class="redirect" type="button">Sair</button></div>
-<div class="body"><div class="heading"><div><h1>Pedidos de venda</h1><p>Emita pedidos e acompanhe a situação dos seus registros.</p></div></div><div id="representativeOrders"></div></div></main>
+<div class="body"><div class="heading"><div><h1 id="representativePageTitle">Pedidos de venda</h1><p id="representativePageDescription">Emita pedidos e acompanhe a situação dos seus registros.</p></div></div><div id="representativeOrders"></div>
+<section id="representativeSales" class="panel order-panel" aria-labelledby="representativeSalesTitle" hidden>
+<div class="panelhead order-toolbar"><h2 id="representativeSalesTitle">Notas de venda</h2><button type="button" id="refreshRepresentativeSales">Atualizar</button></div>
+<p id="representativeSalesStatus" class="order-message" role="status"></p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Vendas do representante"><table class="order-table"><thead><tr><th>Nota / Data</th><th>Cliente</th><th class="order-items-heading">Produtos e quantidades</th><th class="num">Total</th><th>Ação</th></tr></thead><tbody id="representativeSalesRows"></tbody></table></div>
+<div class="footer" id="representativeSalesMoreBar" hidden><button type="button" id="representativeSalesMore">Carregar mais vendas</button></div>
 </section>
+<section id="representativeClients" class="panel" aria-labelledby="representativeClientsTitle" hidden>
+<div class="panelhead order-toolbar"><h2 id="representativeClientsTitle">Clientes</h2><button type="button" id="newRepresentativeClient" class="primary">+ Cadastrar cliente</button></div>
+<div class="filter"><input id="representativeClientSearch" type="search" aria-label="Buscar clientes" placeholder="Nome, documento ou telefone"></div>
+<p id="representativeClientsStatus" class="order-message" role="status"></p>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Cliente</th><th>CPF ou CNPJ</th><th>Contato</th><th>Ação</th></tr></thead><tbody id="representativeClientsRows"></tbody></table></div>
+</section>
+</div></main>
+</section>
+<dialog id="representativeFormDialog" class="wide" aria-labelledby="representativeFormTitle">
+<div class="dialoghead"><h2 id="representativeFormTitle">Novo representante</h2><button type="button" id="closeRepresentativeForm" aria-label="Fechar cadastro de representante">✕</button></div>
+<form id="representativeForm">
+<div class="order-fields">
+<label class="field order-full">Nome do representante<input name="name" required maxlength="120" autocomplete="off"></label>
+<label class="field">E-mail de acesso<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+<label class="field">Senha inicial<input name="password" type="password" minlength="12" maxlength="72" required autocomplete="new-password" aria-describedby="representativePasswordHelp"><small id="representativePasswordHelp">Use pelo menos 12 caracteres.</small></label>
+</div>
+<p class="formnote">O acesso inclui Pedidos de venda, Vendas e Clientes. Após salvar, forneça as credenciais ao representante.</p>
+<p class="error" id="representativeFormError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelRepresentativeForm">Cancelar</button><button type="submit" class="primary" id="saveRepresentative">Criar acesso</button></div>
+</form>
+</dialog>
 <dialog id="salesOrderDialog" class="wide" aria-labelledby="salesOrderTitle">
 <div class="dialoghead"><h2 id="salesOrderTitle">Novo pedido de venda</h2><button type="button" id="closeSalesOrder" aria-label="Fechar">✕</button></div>
 <form id="salesOrderForm">
@@ -3137,17 +3174,18 @@ for (const [section,[,button]] of Object.entries(registrySections)) {
   $(button).addEventListener('click',()=>showRegistrySection(section));
 }
 function showView(view) {
-  for (const section of ['stock','purchase','cadastros','sales','expenses','orders']) $(section).hidden = section!==view;
+  for (const section of ['stock','purchase','cadastros','sales','expenses','orders','representatives']) $(section).hidden = section!==view;
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
   $('newRegistry').hidden = view!=='cadastros' || $('peopleRegistry').hidden;
-  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas'}[view];
+  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Controle de acesso'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
     cadastros:'Gerencie clientes, fornecedores e o catálogo de produtos.',
     orders:'Emita pedidos e acompanhe as notas de venda.',
     sales:'Contas a receber e histórico de vendas.',
+    representatives:'Cadastre acessos para os representantes comerciais.',
     expenses:'Registre notas de despesas e consulte os valores por período.'
   }[view];
   if (view==='sales') renderStockSales();
@@ -3156,6 +3194,7 @@ function showView(view) {
   if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
   if (view==='orders') void loadOrders();
   if (view==='expenses') renderExpenses();
+  if (view==='representatives') void loadRepresentativeAccesses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
 }
 document.addEventListener('click',event=>{
@@ -3467,6 +3506,7 @@ async function verifyAccountRole(session) {
   const response = await authRequest('user',{token:session.token});
   if (!response.ok) return false;
   const account = await response.json();
+  session.userId = account.id;
   if (account.app_metadata?.frigorifico_admin===true) return 'admin';
   if (account.app_metadata?.frigorifico_representante===true) return 'representative';
   return null;
@@ -3490,10 +3530,11 @@ function enterApplication(session) {
     const orders = document.getElementById('orders');
     document.getElementById('representativeOrders').append(orders);
     document.getElementById('ovinoApp').remove();
-    orders.hidden = false;
     initRepresentativeRegistry();
+    document.getElementById('registerProductFromOrder').hidden = true;
+    document.getElementById('newPaymentFromOrder').hidden = true;
     document.getElementById('representativeApp').hidden = false;
-    void loadOrders();
+    showRepresentativeView('orders');
   }
 }
 
@@ -4195,7 +4236,7 @@ orderElement('representativeLogout').addEventListener('click',endAdminSession);
 const buyerInput = orderForm.elements.buyer;
 const buyerChoices = orderElement('buyerChoices');
 const buyerBox = orderElement('buyerPicker');
-const buyerSelectFields = 'id,name,document,phone,email,details';
+const buyerSelectFields = 'id,name,document,phone,email,details,created_by';
 let selectedBuyer;
 let buyerResults = [];
 let buyerActiveIndex = -1;
@@ -4362,16 +4403,23 @@ const sharedRegistryForm = orderElement('supplierForm');
 let openBuyerRegistryFromOrder;
 let savingRepresentativeBuyer = false;
 
-function openRepresentativeRegistry(name) {
+function openRepresentativeRegistry(name,fromOrder=true,buyer) {
+  if (activeSession?.role!=='representative') return;
+  if (buyer && buyer.created_by!==activeSession.userId) return;
+  representativeClientContext = {fromOrder,id:buyer?.id};
   sharedRegistryForm.reset();
-  fillRegistryEmails();
-  fillRegistryContacts();
+  const record = buyer ? {...safeBuyerDetails(buyer.details),name:buyer.name,
+    doc:buyer.document,phone:buyer.phone,email:buyer.email} : {};
+  fillRegistryEmails(record);
+  fillRegistryContacts(record);
   const fields = sharedRegistryForm.elements;
   fields.registryRole.value = 'customer';
+  for (const [key] of supplierFields) fields[key].value = record[key] || '';
   fields.name.value = name;
+  fields.doc.value = record.doc || '';
   orderElement('lookupSupplier').disabled = false;
-  orderElement('supplierTitle').textContent = 'Novo cadastro';
-  orderElement('saveSupplier').textContent = 'Salvar e usar no pedido';
+  orderElement('supplierTitle').textContent = buyer?'Editar cliente':'Novo cadastro de cliente';
+  orderElement('saveSupplier').textContent = fromOrder?'Salvar e usar no pedido':'Salvar cliente';
   orderElement('saveAnotherSupplier').hidden = true;
   orderElement('supplierStatus').textContent = '';
   sharedRegistry.showModal();
@@ -4380,6 +4428,7 @@ function openRepresentativeRegistry(name) {
 
 function initRepresentativeRegistry() {
   const fields = sharedRegistryForm.elements;
+  fields.registryRole.closest('.fields').hidden = true;
   for (const option of fields.registryRole.options) option.disabled = option.value!=='customer';
   orderElement('supplierFields').innerHTML = registryAddressFields.map(([name,label,type])=>
     '<label>'+label+'<input name="'+name+'" maxlength="300"'+(type==='required'?' required':'')+'></label>').join('');
@@ -4428,9 +4477,11 @@ function initRepresentativeRegistry() {
     orderElement('saveSupplier').disabled = true;
     status('Salvando cliente…');
     try {
-      const buyer = await saveDirectoryBuyer(record);
+      const context = representativeClientContext;
+      const buyer = await saveDirectoryBuyer(record,context?.id);
       sharedRegistry.close();
-      useRegisteredOrderBuyer(buyer);
+      if (context?.fromOrder) useRegisteredOrderBuyer(buyer);
+      else void loadRepresentativeClients();
     } catch (error) {
       status(error.message,true);
     } finally {
@@ -4537,7 +4588,7 @@ function orderProductPicker(row) {
     }
     const matches = findCatalogProducts(value);
     results = matches.slice(0,12);
-    if (value && !matches.some(product=>product.code===value || buyerSearchKey(product.name)===buyerSearchKey(value))) results.push(null);
+    if (activeSession?.role==='admin' && value && !matches.some(product=>product.code===value || buyerSearchKey(product.name)===buyerSearchKey(value))) results.push(null);
     active = -1;
     input.removeAttribute('aria-activedescendant');
     choices.innerHTML = results.map((product,index)=>'<div role="option" aria-selected="false" id="'+id+'-'+
@@ -4595,6 +4646,7 @@ function orderProductPicker(row) {
 }
 
 function openProductCatalog({row,query='',product}={}) {
+  if (activeSession?.role!=='admin') return;
   productDialogRow = row;
   productBeingEdited = product;
   productForm.reset();
@@ -4949,6 +5001,7 @@ function updatePaymentTermKind() {
 }
 
 function openPaymentTerm(fromOrder,term) {
+  if (activeSession?.role!=='admin') return;
   paymentTermFromOrder = fromOrder;
   editingPaymentTerm = term;
   paymentTermForm.reset();
@@ -5090,6 +5143,168 @@ async function openOrderEditor(order) {
     if (editingSalesOrder===order) button.disabled = false;
   }
 }
+
+const representativeAccessForm = orderElement('representativeForm');
+const representativeAccessDialog = orderElement('representativeFormDialog');
+let representativesLoadId = 0;
+let savingRepresentativeAccess = false;
+let representativeSales = [];
+let representativeSalesLoadId = 0;
+let representativeClients = [];
+let representativeClientsLoadId = 0;
+let representativeClientContext;
+
+async function representativeAccessRequest(body) {
+  const response = await fetch(authConfig.url+'/functions/v1/gerenciar-representantes',{
+    method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(15000),
+    headers:{apikey:authConfig.publishableKey,Authorization:'Bearer '+activeSession.token,'Content-Type':'application/json'},
+    body:body ? JSON.stringify(body) : undefined
+  });
+  const result = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(result.error || 'Não foi possível acessar o cadastro de representantes.');
+  return result;
+}
+
+async function loadRepresentativeAccesses() {
+  if (activeSession?.role!=='admin') return;
+  const loadId = ++representativesLoadId;
+  const status = orderElement('representativesStatus');
+  status.textContent = 'Carregando representantes…';
+  try {
+    const {representatives} = await representativeAccessRequest();
+    if (loadId!==representativesLoadId) return;
+    orderElement('representativesRows').innerHTML = representatives.map(user=>
+      '<tr><td><strong>'+orderEsc(user.name || '—')+'</strong></td><td>'+orderEsc(user.email)+
+      '</td><td>'+orderEsc(user.created_at?orderDate.format(new Date(user.created_at)):'—')+'</td></tr>').join('');
+    status.textContent = representatives.length?'':'Nenhum representante cadastrado.';
+  } catch (error) {
+    if (loadId===representativesLoadId) status.textContent = error.message;
+  }
+}
+
+orderElement('newRepresentative').addEventListener('click',()=>{
+  if (activeSession?.role!=='admin') return;
+  representativeAccessForm.reset();
+  orderElement('representativeFormError').textContent = '';
+  representativeAccessDialog.showModal();
+});
+for (const id of ['closeRepresentativeForm','cancelRepresentativeForm']) orderElement(id).addEventListener('click',()=>{
+  if (!savingRepresentativeAccess) representativeAccessDialog.close();
+});
+representativeAccessDialog.addEventListener('cancel',event=>{if (savingRepresentativeAccess) event.preventDefault();});
+representativeAccessForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (activeSession?.role!=='admin' || savingRepresentativeAccess) return;
+  const body = Object.fromEntries(new FormData(representativeAccessForm));
+  const submit = orderElement('saveRepresentative');
+  const error = orderElement('representativeFormError');
+  savingRepresentativeAccess = submit.disabled = true;
+  error.textContent = '';
+  try {
+    await representativeAccessRequest(body);
+    representativeAccessForm.reset();
+    representativeAccessDialog.close();
+    void loadRepresentativeAccesses();
+  } catch (failure) {
+    error.textContent = failure.message;
+  } finally {
+    representativeAccessForm.elements.password.value = '';
+    savingRepresentativeAccess = submit.disabled = false;
+  }
+});
+
+function showRepresentativeView(view) {
+  if (activeSession?.role!=='representative') return;
+  const sections = {orders:['orders','Pedidos de venda','Emita pedidos e acompanhe a situação dos seus registros.'],
+    sales:['representativeSales','Vendas','Consulte as notas de venda geradas a partir dos seus pedidos.'],
+    clients:['representativeClients','Cadastros','Consulte os clientes e edite os cadastros que você criou.']};
+  const [section,title,description] = sections[view];
+  for (const [id] of Object.values(sections)) orderElement(id).hidden = id!==section;
+  orderElement('representativePageTitle').textContent = title;
+  orderElement('representativePageDescription').textContent = description;
+  for (const button of document.querySelectorAll('[data-representative-view]')) {
+    button.setAttribute('aria-current',String(button.dataset.representativeView===view));
+  }
+  if (view==='orders') void loadOrders();
+  if (view==='sales') void loadRepresentativeSales();
+  if (view==='clients') void loadRepresentativeClients();
+}
+
+async function loadRepresentativeSales(append=false) {
+  if (activeSession?.role!=='representative') return;
+  const loadId = ++representativeSalesLoadId;
+  const status = orderElement('representativeSalesStatus');
+  const more = orderElement('representativeSalesMore');
+  const pageSize = 25;
+  status.textContent = 'Carregando vendas…';
+  more.disabled = true;
+  try {
+    const query = {issued_at:'not.is.null',order:'number.desc',limit:pageSize+1};
+    if (append && representativeSales.length) query.number = 'lt.'+representativeSales.at(-1).number;
+    const page = await orderRequest(query);
+    if (loadId!==representativeSalesLoadId || !activeSession) return;
+    representativeSales = [...(append?representativeSales:[]),...page.slice(0,pageSize).map(order=>order.note_snapshot || order)];
+    orderElement('representativeSalesRows').innerHTML = representativeSales.map(sale=>
+      '<tr><td><strong>'+orderEsc(orderNumber(sale,'NV'))+'</strong><small>'+orderDate.format(new Date(sale.issued_at))+
+      '</small></td><td>'+orderEsc(sale.buyer)+'</td><td>'+renderOrderProducts(sale.items)+'</td><td class="num"><strong>'+
+      orderMoney.format(sale.total)+'</strong></td><td><button type="button" class="redirect" data-representative-sale="'+orderEsc(sale.id)+
+      '">Ver nota de venda</button></td></tr>').join('');
+    orderElement('representativeSalesMoreBar').hidden = page.length<=pageSize;
+    status.textContent = representativeSales.length?'':'Nenhuma nota de venda gerada para seus pedidos.';
+  } catch (error) {
+    if (loadId===representativeSalesLoadId) status.textContent = error.message;
+  } finally {
+    if (loadId===representativeSalesLoadId) more.disabled = false;
+  }
+}
+
+function renderRepresentativeClients() {
+  if (activeSession?.role!=='representative') return;
+  const query = buyerSearchKey(orderElement('representativeClientSearch').value);
+  const customers = representativeClients.filter(buyer=>
+    [buyer.name,buyer.document,buyer.phone,buyer.details?.contactName].some(value=>buyerSearchKey(value || '').includes(query)));
+  orderElement('representativeClientsRows').innerHTML = customers.map(buyer=>
+    '<tr><td><strong>'+orderEsc(buyer.name)+'</strong></td><td>'+orderEsc(formatCustomerDocument(buyer.document) || '—')+
+    '</td><td>'+orderEsc([buyer.details?.contactName,buyer.phone].filter(Boolean).join(' · ') || '—')+'</td><td>'+
+    (buyer.created_by===activeSession.userId?'<button type="button" class="redirect" data-representative-client="'+orderEsc(buyer.id)+'">Editar</button>':'—')+'</td></tr>'
+  ).join('') || '<tr><td colspan="4" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
+}
+
+async function loadRepresentativeClients() {
+  if (activeSession?.role!=='representative') return;
+  const loadId = ++representativeClientsLoadId;
+  const status = orderElement('representativeClientsStatus');
+  status.textContent = 'Carregando clientes…';
+  try {
+    const clients = await allDirectoryBuyers();
+    if (loadId!==representativeClientsLoadId || !activeSession) return;
+    representativeClients = clients.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+    renderRepresentativeClients();
+    status.textContent = '';
+  } catch (error) {
+    if (loadId===representativeClientsLoadId) status.textContent = error.message;
+  }
+}
+
+for (const button of document.querySelectorAll('[data-representative-view]')) {
+  button.addEventListener('click',()=>showRepresentativeView(button.dataset.representativeView));
+}
+orderElement('refreshRepresentativeSales').addEventListener('click',()=>loadRepresentativeSales());
+orderElement('representativeSalesMore').addEventListener('click',()=>loadRepresentativeSales(true));
+orderElement('representativeSalesRows').addEventListener('click',event=>{
+  const button = event.target.closest('[data-representative-sale]');
+  if (!button) return;
+  const sale = representativeSales.find(item=>item.id===button.dataset.representativeSale);
+  if (sale) showOrderDetail(sale,'note');
+});
+orderElement('newRepresentativeClient').addEventListener('click',()=>openRepresentativeRegistry('',false));
+orderElement('representativeClientSearch').addEventListener('input',renderRepresentativeClients);
+orderElement('representativeClientsRows').addEventListener('click',event=>{
+  const button = event.target.closest('[data-representative-client]');
+  if (!button) return;
+  const buyer = representativeClients.find(item=>item.id===button.dataset.representativeClient);
+  if (buyer?.created_by===activeSession?.userId) openRepresentativeRegistry(buyer.name,false,buyer);
+});
 
 restoreAdminSession();
 })();
