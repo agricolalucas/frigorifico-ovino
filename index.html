@@ -486,7 +486,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="panelhead order-toolbar"><h2 id="productsTitle">Produtos</h2><button type="button" id="newCatalogProduct" class="primary">+ Novo produto</button></div>
 <div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
 <p id="productCatalogStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th>Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
 </section>
 <section id="paymentRegistry" class="registrySection" aria-labelledby="paymentRegistryTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="paymentRegistryTitle">Condições de pagamento</h2><button type="button" id="newRegistryPayment" class="primary">+ Nova condição</button></div>
@@ -557,11 +557,18 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="tablewrap" tabindex="0" role="region" aria-label="Vendas do representante"><table class="order-table"><thead><tr><th>Nota / Data</th><th>Cliente</th><th class="order-items-heading">Produtos e quantidades</th><th class="num">Total</th><th>Ação</th></tr></thead><tbody id="representativeSalesRows"></tbody></table></div>
 <div class="footer" id="representativeSalesMoreBar" hidden><button type="button" id="representativeSalesMore">Carregar mais vendas</button></div>
 </section>
-<section id="representativeClients" class="panel" aria-labelledby="representativeClientsTitle" hidden>
+<section id="representativeRegistry" class="panel" aria-label="Cadastros" hidden>
+<div class="panelhead registry-switch" role="group" aria-label="Tipos de cadastro">
+<button type="button" id="showRepresentativeClients" aria-pressed="true">Clientes</button>
+<button type="button" id="showRepresentativeProducts" aria-pressed="false">Produtos</button>
+</div>
+<section id="representativeClients" class="registrySection" aria-labelledby="representativeClientsTitle">
 <div class="panelhead order-toolbar"><h2 id="representativeClientsTitle">Clientes</h2><button type="button" id="newRepresentativeClient" class="primary">+ Cadastrar cliente</button></div>
 <div class="filter"><input id="representativeClientSearch" type="search" aria-label="Buscar clientes" placeholder="Nome, documento ou telefone"></div>
 <p id="representativeClientsStatus" class="order-message" role="status"></p>
 <div class="tablewrap"><table class="order-table"><thead><tr><th>Cliente</th><th>CPF ou CNPJ</th><th>Contato</th><th>Ação</th></tr></thead><tbody id="representativeClientsRows"></tbody></table></div>
+</section>
+<div id="representativeProductsHost"></div>
 </section>
 </div></main>
 </section>
@@ -3545,6 +3552,9 @@ function enterApplication(session) {
   } else {
     const orders = document.getElementById('orders');
     document.getElementById('representativeOrders').append(orders);
+    document.getElementById('representativeProductsHost').append(document.getElementById('productsRegistry'));
+    document.getElementById('newCatalogProduct').hidden = true;
+    document.getElementById('catalogProductActionsHeading').hidden = true;
     document.getElementById('ovinoApp').remove();
     initRepresentativeRegistry();
     document.getElementById('registerProductFromOrder').hidden = true;
@@ -4260,12 +4270,12 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
   prepareOrderForm();
   orderElement('saveSalesOrder').disabled = false;
   pendingOrderId = crypto.randomUUID();
-  void refreshPaymentTerms();
-  void refreshProductCatalog().catch(()=>{
-    if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Feche e abra o pedido para tentar novamente.';
-  });
   addOrderItem();
   orderDialog.showModal();
+  void refreshPaymentTerms();
+  void refreshProductCatalog().catch(()=>{
+    if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
+  });
 });
 orderElement('refreshOrders').addEventListener('click',()=>loadOrders());
 orderElement('ordersMore').addEventListener('click',()=>loadOrders(true));
@@ -4569,10 +4579,11 @@ function findCatalogProducts(value) {
 function renderProductCatalog() {
   if (!productListRows.isConnected) return;
   const products = findCatalogProducts(productListSearch.value);
+  const editable = activeSession?.role==='admin';
   productListRows.innerHTML = products.map(product=>'<tr><td><strong>'+orderEsc(product.code)+
-    '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.unit)+
-    '</td><td><button type="button" class="redirect" data-catalog-edit="'+product.id+'">Editar</button></td></tr>').join('') ||
-    '<tr><td colspan="4" class="emptyrow">Nenhum produto encontrado.</td></tr>';
+    '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.unit)+'</td>'+
+    (editable?'<td><button type="button" class="redirect" data-catalog-edit="'+orderEsc(product.id)+'">Editar</button></td>':'')+
+    '</tr>').join('') || '<tr><td colspan="'+(editable?4:3)+'" class="emptyrow">Nenhum produto encontrado.</td></tr>';
 }
 
 async function refreshProductCatalog() {
@@ -5010,7 +5021,7 @@ function refreshPaymentTerms() {
   const orderStatus = orderElement('orderPaymentStatus');
   const registryStatus = orderElement('paymentRegistryStatus');
   orderStatus.textContent = 'Carregando condições…';
-  if (registryStatus.isConnected) registryStatus.textContent = 'Carregando condições…';
+  if (registryStatus?.isConnected) registryStatus.textContent = 'Carregando condições…';
   loadingPaymentTerms = (async ()=>{
     try {
       const entries = [];
@@ -5024,10 +5035,10 @@ function refreshPaymentTerms() {
       paymentTerms = entries;
       renderPaymentTerms();
       orderStatus.textContent = '';
-      if (registryStatus.isConnected) registryStatus.textContent = '';
+      if (registryStatus?.isConnected) registryStatus.textContent = '';
     } catch {
       orderStatus.textContent = 'Não foi possível consultar as condições. Clique no campo para tentar novamente.';
-      if (registryStatus.isConnected) registryStatus.textContent = 'Não foi possível consultar as condições. Abra esta seção novamente para tentar.';
+      if (registryStatus?.isConnected) registryStatus.textContent = 'Não foi possível consultar as condições. Abra esta seção novamente para tentar.';
     } finally {
       loadingPaymentTerms = undefined;
     }
@@ -5267,7 +5278,7 @@ function showRepresentativeView(view) {
   if (activeSession?.role!=='representative') return;
   const sections = {orders:['orders','Pedidos de venda','Emita pedidos e acompanhe a situação dos seus registros.'],
     sales:['representativeSales','Vendas','Consulte as notas de venda geradas a partir dos seus pedidos.'],
-    clients:['representativeClients','Cadastros','Consulte os clientes e edite os cadastros que você criou.']};
+    clients:['representativeRegistry','Cadastros','Cadastre clientes e consulte os produtos disponíveis.']};
   const [section,title,description] = sections[view];
   for (const [id] of Object.values(sections)) orderElement(id).hidden = id!==section;
   orderElement('representativePageTitle').textContent = title;
@@ -5277,8 +5288,19 @@ function showRepresentativeView(view) {
   }
   if (view==='orders') void loadOrders();
   if (view==='sales') void loadRepresentativeSales();
-  if (view==='clients') void loadRepresentativeClients();
+  if (view==='clients') showRepresentativeRegistry(!orderElement('productsRegistry').hidden);
 }
+
+function showRepresentativeRegistry(showProducts) {
+  orderElement('representativeClients').hidden = showProducts;
+  orderElement('productsRegistry').hidden = !showProducts;
+  orderElement('showRepresentativeClients').setAttribute('aria-pressed',String(!showProducts));
+  orderElement('showRepresentativeProducts').setAttribute('aria-pressed',String(showProducts));
+  if (showProducts) void refreshProductCatalog().catch(()=>{});
+  else void loadRepresentativeClients();
+}
+orderElement('showRepresentativeClients').addEventListener('click',()=>showRepresentativeRegistry(false));
+orderElement('showRepresentativeProducts').addEventListener('click',()=>showRepresentativeRegistry(true));
 
 async function loadRepresentativeSales(append=false) {
   if (activeSession?.role!=='representative') return;
