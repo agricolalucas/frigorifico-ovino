@@ -409,6 +409,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .orders-sheet .order-actions button{padding:3px 6px}
 .orders-sheet tfoot :is(th,td){background:#dcecf8;border-top:2px solid #98bdd7;color:#1c4d70;font-weight:750}
 #orderQuantityTotal span{display:block}
+#downloadBlankCustomerPdf{margin-right:auto}
+#supplierForm:has(select[name=registryRole] option[value=supplier]:checked) #downloadBlankCustomerPdf{display:none}
+@media(max-width:500px){#downloadBlankCustomerPdf{margin-right:0;flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -673,7 +676,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" id="addRegistryEmail">+ Adicionar e-mail</button>
 </fieldset></div>
 
-<div class="formfooter"><button type="button" id="cancelSupplier">Cancelar</button><button type="submit" class="primary" id="saveSupplier">Salvar cadastro</button><button type="submit" id="saveAnotherSupplier">Salvar e cadastrar outro</button></div>
+<div class="formfooter"><button type="button" id="downloadBlankCustomerPdf">Baixar ficha em branco (PDF)</button><button type="button" id="cancelSupplier">Cancelar</button><button type="submit" class="primary" id="saveSupplier">Salvar cadastro</button><button type="submit" id="saveAnotherSupplier">Salvar e cadastrar outro</button></div>
 </form></dialog>
 <dialog id="expenseDialog" class="wide" aria-labelledby="expenseTitle">
 <div class="dialoghead"><h2 id="expenseTitle">Nova despesa</h2><button type="button" id="closeExpense" aria-label="Fechar despesa">✕</button></div>
@@ -4126,6 +4129,10 @@ function orderPdfBytes(order,isNote,customer) {
     text(isNote?'FrigOvino · Documento comercial sem valor fiscal':'FrigOvino · Pedido de venda',left,27,{size:8,color:'muted'});
     text((index+1)+' / '+pages.length,right,27,{size:8,color:'muted',align:'right'});
   }
+  return frigovinoPdfBytes(pages);
+}
+
+function frigovinoPdfBytes(pages) {
   const jpegHex = [...atob(frigovinoLogoBase64)].map(byte=>byte.charCodeAt(0).toString(16).padStart(2,'0')).join('')+'>';
   const pageIds = pages.map((_,index)=>6+index*2);
   const objects = [
@@ -5378,6 +5385,75 @@ orderElement('representativeClientsRows').addEventListener('click',event=>{
   if (buyer?.created_by===activeSession?.userId) openRepresentativeRegistry(buyer.name,false,buyer);
 });
 
+function blankCustomerPdfBytes() {
+  const left = 38;
+  const width = 519;
+  const paper = ['q 95 0 0 72.504 38 735 cm /Logo Do Q'];
+  const ink = '0.17 0.13 0.12';
+  const brand = '0.33 0.13 0.10';
+  const border = '0.67 0.61 0.57';
+  const light = '0.96 0.94 0.91';
+  const text = (value,x,y,size=9,font='Body',color=ink)=>{
+    paper.push('BT '+color+' rg /'+font+' '+size+' Tf 1 0 0 1 '+x+' '+y+' Tm ('+orderPdfString(value)+') Tj ET');
+  };
+  function rectangle(x,top,w,h,color,operator) {
+    paper.push(color+' '+(operator==='S'?'RG 0.65 w':'rg')+' '+x+' '+(top-h)+' '+w+' '+h+' re '+operator);
+  }
+  function band(label,top) {
+    rectangle(left,top,width,19,light,'f');
+    rectangle(left,top,3,19,'0.72 0.48 0.26','f');
+    text(label,left+10,top-13,10,'Bold',brand);
+  }
+  function fields(top,entries) {
+    let x = left;
+    for (const [label,w] of entries) {
+      text(label,x,top,9,'Bold');
+      rectangle(x,top-5,w,25,border,'S');
+      x += w+9;
+    }
+  }
+  function handwritingTable(top,labels,widths) {
+    const headingHeight = 18;
+    const rowHeight = 23;
+    const rowCount = 3;
+    const tableHeight = headingHeight+rowCount*rowHeight;
+    rectangle(left,top,width,headingHeight,light,'f');
+    rectangle(left,top,width,tableHeight,border,'S');
+    let x = left;
+    labels.forEach((label,index)=>{
+      text(label,x+8,top-12,8,'Bold',brand);
+      if (index>0) paper.push(border+' RG 0.65 w '+x+' '+top+' m '+x+' '+(top-tableHeight)+' l S');
+      x += widths[index];
+    });
+    for (let row=0;row<rowCount;row++) {
+      const y = top-headingHeight-row*rowHeight;
+      paper.push(border+' RG 0.65 w '+left+' '+y+' m '+(left+width)+' '+y+' l S');
+    }
+  }
+
+  text('Ficha de cadastro de cliente',151,771,20,'Bold',brand);
+  text('Preenchimento manual',151,750,11,'Body','0.37 0.32 0.30');
+  paper.push('0.72 0.48 0.26 RG 0.8 w 38 721 m 557 721 l S');
+  band('Identificação',708);
+  fields(674,[['Nome ou razão social',width]]);
+  fields(630,[['Nome fantasia',261],['CPF ou CNPJ',249]]);
+  fields(586,[['Inscrição estadual',175],['Situação cadastral do CNPJ',335]]);
+  band('Endereço',547);
+  fields(514,[['Logradouro',414],['Número',96]]);
+  fields(470,[['Complemento',261],['Bairro',249]]);
+  fields(426,[['Município',301],['UF',52],['CEP',148]]);
+  fields(382,[['Endereço completo, se necessário',width]]);
+  band('Contatos e telefones',342);
+  handwritingTable(314,['Nome do contato','Telefone com DDD'],[320,199]);
+  band('E-mails',214);
+  handwritingTable(186,['Finalidade (Comercial, Financeiro ou Geral)','Endereço de e-mail'],[198,321]);
+
+  return frigovinoPdfBytes([paper]);
+}
+
+orderElement('downloadBlankCustomerPdf').addEventListener('click',()=>{
+  if (activeSession) saveOrderFile(blankCustomerPdfBytes(),'FrigOvino-Ficha-de-Cadastro-de-Cliente.pdf','application/pdf');
+});
 restoreAdminSession();
 })();
 </script>
