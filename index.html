@@ -334,6 +334,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .registry-switch [aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
 .buyer-heading{margin-bottom:4px}.buyer-heading button{padding:3px 8px;font-size:12px;color:var(--green)}
 #productsRegistry,#peopleRegistry{min-width:0}
+.order-email-actions{flex-wrap:wrap;align-items:center}
 </style>
 </head>
 <body>
@@ -462,14 +463,13 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <dialog id="salesOrderDialog" class="wide" aria-labelledby="salesOrderTitle">
 <div class="dialoghead"><h2 id="salesOrderTitle">Novo pedido de venda</h2><button type="button" id="closeSalesOrder" aria-label="Fechar">✕</button></div>
 <form id="salesOrderForm">
-<fieldset><legend>Comprador e entrega</legend><div class="order-fields">
+<fieldset><legend>Cliente e entrega</legend><div class="order-fields">
 <div class="buyer-picker" id="buyerPicker">
-<div class="order-toolbar buyer-heading"><label class="field" for="orderBuyerInput">Comprador</label><button type="button" id="registerBuyerFromOrder">+ Cadastrar cliente</button></div>
-<input name="buyer" id="orderBuyerInput" required maxlength="160" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="buyerChoices" aria-expanded="false" aria-describedby="buyerSearchStatus" placeholder="Digite o nome do comprador" style="width:100%">
+<div class="order-toolbar buyer-heading"><label class="field" for="orderBuyerInput">Cliente</label><button type="button" id="registerBuyerFromOrder">+ Cadastrar cliente</button></div>
+<input name="buyer" id="orderBuyerInput" required maxlength="160" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="buyerChoices" aria-expanded="false" aria-describedby="buyerSearchStatus" placeholder="Digite o nome do cliente" style="width:100%">
 <div class="buyer-options" id="buyerChoices" role="listbox" aria-label="Compradores cadastrados" hidden></div>
 <span id="buyerSearchStatus" role="status"></span>
 </div>
-<label class="field">Contato do comprador<input name="contact" readonly></label>
 <label class="field">Data prevista de entrega<input name="delivery" type="date"></label>
 <label class="field order-full">Endereço de entrega<input name="address" maxlength="350" placeholder="Rua, número, bairro, cidade, UF e CEP"></label>
 <label class="field order-full">Forma e condição de pagamento<input name="payment" required maxlength="160" placeholder="Ex. Pix à vista ou boleto em 30 dias"></label>
@@ -498,7 +498,17 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <dialog id="orderDetailDialog" class="wide" aria-labelledby="orderDetailTitle">
 <div class="dialoghead"><h2 id="orderDetailTitle"></h2><button type="button" id="closeOrderDetail" aria-label="Fechar">✕</button></div>
 <div id="orderDetail"></div><p class="error" id="orderDetailError" role="alert"></p>
-<div class="formfooter"><button type="button" id="printOrder">Imprimir / salvar PDF</button><button class="primary" type="button" id="issueSalesNote" hidden>Gerar nota de venda</button></div>
+<div class="formfooter"><button type="button" id="downloadOrderPdf">Gerar PDF</button><button type="button" id="sendOrderEmail">Enviar por e-mail</button><button class="primary" type="button" id="issueSalesNote" hidden>Gerar nota de venda</button></div>
+</dialog>
+<dialog class="wide" id="orderEmailDialog" aria-labelledby="orderEmailTitle">
+<div class="dialoghead"><h2 id="orderEmailTitle">Enviar por e-mail</h2><button type="button" id="closeOrderEmail" aria-label="Fechar envio por e-mail">✕</button></div>
+<dl class="order-facts"><div><dt>Destinatário cadastrado</dt><dd id="orderEmailRecipient"></dd></div><div><dt>Assunto</dt><dd id="orderEmailSubject"></dd></div></dl>
+<p>Abra o rascunho com o PDF anexado no seu aplicativo de e-mail e confirme o envio. Para escrever pelo seu próprio e-mail, baixe o PDF e anexe à mensagem.</p>
+<div class="formfooter order-email-actions">
+<button type="button" id="downloadEmailPdf">Baixar PDF</button>
+<a class="redirect" id="orderEmailCompose" href="">Abrir aplicativo de e-mail</a>
+<button type="button" class="primary" id="downloadOrderDraft">Baixar rascunho com PDF</button>
+</div>
 </dialog>
 <dialog id="dialog" aria-labelledby="formTitle"><div class="dialoghead"><h2 id="formTitle"></h2><button type="button" id="closeDialog" aria-label="Fechar">✕</button></div><form id="form"><div id="formContent"></div><p id="error" class="error" role="alert"></p><div class="formfooter"><button type="button" id="cancel">Cancelar</button><button type="submit" class="primary">Salvar movimento</button></div></form></dialog>
 <dialog id="supplierDialog" class="wide" aria-labelledby="supplierTitle"><div class="dialoghead"><h2 id="supplierTitle">Novo cadastro</h2><button type="button" id="closeSupplier" aria-label="Fechar cadastro">✕</button></div>
@@ -3474,6 +3484,7 @@ let loadedOrders = [];
 let ordersLoadId = 0;
 let ordersLoading = false;
 let selectedOrder;
+let selectedOrderIsNote = false;
 let pendingOrderId;
 let savingOrder = false;
 
@@ -3584,7 +3595,7 @@ async function saveSalesOrder(event) {
   const body = Object.fromEntries(['address','payment','delivery','notes'].map(name=>[name,values.get(name).trim()]));
   body.id = pendingOrderId;
   if (!selectedBuyer || buyerInput.value!==selectedBuyer.name) {
-    message.textContent = 'Escolha um comprador cadastrado ou use “+ Adicionar cadastro”.';
+    message.textContent = 'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
     buyerInput.focus();
     searchOrderBuyers();
     return;
@@ -3623,11 +3634,12 @@ async function saveSalesOrder(event) {
 function showOrderDetail(order,documentType) {
   selectedOrder = order;
   const note = documentType==='note';
+  selectedOrderIsNote = note;
   orderElement('orderDetailTitle').textContent = note ? 'Nota de venda '+orderNumber(order,'NV') : 'Pedido de venda '+orderNumber(order);
   orderElement('orderDetailError').textContent = '';
   const facts = [
     ['Pedido',orderNumber(order)],['Data do pedido',orderDate.format(new Date(order.created_at))],
-    ['Comprador',order.buyer],['CPF ou CNPJ',order.document],['Contato',order.contact],
+    ['Cliente',order.buyer],
     ['Entrega prevista',orderDay(order.delivery)],['Endereço de entrega',order.address],
     ['Forma e condição de pagamento',order.payment]
   ];
@@ -3663,22 +3675,230 @@ orderElement('issueSalesNote').addEventListener('click',async event=>{
   }
 });
 
-orderElement('printOrder').addEventListener('click',()=>{
+function asciiPdfText(value) {
+  return [...String(value ?? '').normalize('NFC').replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'")]
+    .map(char=>{
+      const code = char.codePointAt(0);
+      if (code>255 || code<32) return '?';
+      if ('\\()'.includes(char)) return '\\'+char;
+      return code>126 ? '\\'+code.toString(8).padStart(3,'0') : char;
+    }).join('');
+}
+
+function wrapOrderText(value,max) {
+  return String(value || '—').split(/\r?\n/).flatMap(line=>{
+    const words = line.trim().split(/\s+/).flatMap(word=>{
+      const chars = [...word];
+      return Array.from({length:Math.max(1,Math.ceil(chars.length/max))},(_,index)=>chars.slice(index*max,(index+1)*max).join(''));
+    });
+    const lines = [''];
+    for (const word of words) {
+      const current = lines.at(-1);
+      if (current && current.length+word.length+1>max) lines.push(word);
+      else lines[lines.length-1] = current ? current+' '+word : word;
+    }
+    return lines;
+  });
+}
+
+function orderPdfBytes(order,isNote) {
+  const code = orderNumber(order,isNote?'NV':'PV');
+  const title = (isNote?'Nota de venda ':'Pedido de venda ')+code;
+  const pages = [];
+  let page;
+  let y;
+  const left = 42;
+  const right = 553;
+  const text = (value,x,baseline,size=9,font='Body')=>{
+    page.push('BT /'+font+' '+size+' Tf 1 0 0 1 '+x+' '+baseline+' Tm ('+asciiPdfText(value)+') Tj ET');
+  };
+  const rule = baseline => page.push('0.78 0.84 0.81 RG '+left+' '+baseline+' m '+right+' '+baseline+' l S');
+  const addPage = ()=>{
+    page = ['0.08 0.27 0.21 rg'];
+    pages.push(page);
+    text('FRIGOVINO',left,793,12,'Bold');
+    text(title,left,763,22,'Bold');
+    text('Página '+pages.length,483,793,9);
+    rule(749);
+    y = 730;
+  };
+  const facts = [
+    ['Cliente',order.buyer],
+    ['Data do pedido',orderDate.format(new Date(order.created_at))],
+    ['Entrega prevista',orderDay(order.delivery)],['Endereço de entrega',order.address],
+    ['Forma e condição de pagamento',order.payment]
+  ];
+  if (isNote) facts.splice(2,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
+  addPage();
+  for (const [key,value] of facts) {
+    text(key,left,y,9,'Bold');
+    const lines = wrapOrderText(value,60);
+    for (const [index,line] of lines.entries()) text(line,230,y-index*13);
+    y -= Math.max(19,lines.length*13+6);
+  }
+  const columns = [42,104,310,351,421,492];
+  const tableHeader = ()=>{
+    y -= 9;
+    page.push('0.90 0.94 0.91 rg 42 '+(y-7)+' 511 21 re f 0.08 0.27 0.21 rg');
+    ['Código','Produto / descrição','Un.','Quantidade','Preço unit.','Subtotal'].forEach((label,index)=>text(label,columns[index]+4,y,9,'Bold'));
+    y -= 22;
+  };
+  tableHeader();
+  for (const item of order.items) {
+    const lines = wrapOrderText(item.product,35);
+    const height = Math.max(23,lines.length*12+8);
+    if (y-height<60) {
+      addPage();
+      tableHeader();
+    }
+    const values = [item.code || '—',lines[0],item.unit,orderQty.format(item.qty),orderMoney.format(item.price),orderMoney.format(orderLineCents(item.qty,item.price)/100)];
+    values.forEach((value,index)=>{
+      const start = columns[index]+4;
+      const width = (columns[index+1] ?? right)-start-3;
+      const size = Math.min(9,Math.floor(width/(String(value).length*0.6)));
+      text(value,start,y,size);
+    });
+    lines.slice(1).forEach((line,index)=>text(line,columns[1]+4,y-12*(index+1)));
+    y -= height;
+    rule(y+10);
+  }
+  if (y<95) addPage();
+  text('Total',left,y-10,12,'Bold');
+  text(orderMoney.format(order.total),434,y-10,12,'Bold');
+  y -= 35;
+  if (order.notes) {
+    if (y<80) addPage();
+    text('Observações',left,y,11,'Bold');
+    y -= 17;
+    for (const line of wrapOrderText(order.notes,92)) {
+      if (y<53) addPage();
+      text(line,left,y);
+      y -= 13;
+    }
+  }
+  if (isNote) {
+    if (y<60) addPage();
+    text('Documento comercial sem valor fiscal.',left,y-8,9);
+  }
+  const pageIds = pages.map((_,index)=>5+index*2);
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count '+pages.length+' /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+  ];
+  pages.forEach((operators,index)=>{
+    const streams = operators.join('\n')+'\n';
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /Body 3 0 R /Bold 4 0 R >> >> /Contents '+(pageIds[index]+1)+' 0 R >>');
+    objects.push('<< /Length '+streams.length+' >>\nstream\n'+streams+'endstream');
+  });
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((value,index)=>{
+    const offset = pdf.length;
+    pdf += (index+1)+' 0 obj\n'+value+'\nendobj\n';
+    return offset;
+  });
+  const xref = pdf.length;
+  pdf += 'xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n'+
+    offsets.map(offset=>String(offset).padStart(10,'0')+' 00000 n \n').join('')+
+    'trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+  return new TextEncoder().encode(pdf);
+}
+
+const registeredEmail = value => /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+$/i.test(value || '');
+const orderEmailMessage = subject => 'Olá,\r\n\r\nSegue em anexo '+(subject.startsWith('Nota')?'a nota comercial':'o pedido de venda')+' '+subject.split(' ').at(-1)+' da FrigOvino.\r\n\r\nAtenciosamente,\r\nFrigOvino';
+const encodeMimeBytes = bytes => {
+  let binary = '';
+  for (let offset=0;offset<bytes.length;offset+=8192) binary += String.fromCharCode(...bytes.subarray(offset,offset+8192));
+  return btoa(binary);
+};
+
+function orderEmailDraft(email,subject,code,pdf,boundary) {
+  if (!registeredEmail(email) || !/^(PV|NV)-\d+$/.test(code)) throw new Error('Dados do e-mail inválidos.');
+  const utf8 = new TextEncoder();
+  const wrap = encoded => encoded.match(/.{1,76}/g).join('\r\n');
+  return [
+    'To: '+email,'Subject: =?UTF-8?B?'+encodeMimeBytes(utf8.encode(subject))+'?=','X-Unsent: 1',
+    'Date: '+new Date().toUTCString().replace('GMT','+0000'),'MIME-Version: 1.0','Content-Type: multipart/mixed; boundary="'+boundary+'"','',
+    '--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',
+    wrap(encodeMimeBytes(utf8.encode(orderEmailMessage(subject)))),'',
+    '--'+boundary,'Content-Type: application/pdf; name="'+code+'.pdf"',
+    'Content-Disposition: attachment; filename="'+code+'.pdf"','Content-Transfer-Encoding: base64','',
+    wrap(encodeMimeBytes(pdf)),'','--'+boundary+'--',''
+  ].join('\r\n');
+}
+
+const orderEmailDialog = orderElement('orderEmailDialog');
+let emailDocument;
+
+function saveOrderFile(content,name,type) {
+  const url = URL.createObjectURL(new Blob([content],{type}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
+function currentOrderDocument() {
+  const order = selectedOrder;
+  const isNote = selectedOrderIsNote;
+  const code = orderNumber(order,isNote?'NV':'PV');
+  return {order,isNote,code,subject:(isNote?'Nota de venda ':'Pedido de venda ')+code};
+}
+
+function downloadOrderDocument({order,isNote,code}) {
+  saveOrderFile(orderPdfBytes(order,isNote),code+'.pdf','application/pdf');
+}
+
+orderElement('downloadOrderPdf').addEventListener('click',()=>{
+  if (activeSession && selectedOrder) downloadOrderDocument(currentOrderDocument());
+});
+orderElement('sendOrderEmail').addEventListener('click',async event=>{
   if (!activeSession || !selectedOrder) return;
-  const page = window.open('','_blank','popup');
-  if (!page) {
-    orderElement('orderDetailError').textContent = 'Permita a abertura da janela para imprimir.';
+  const button = event.currentTarget;
+  const doc = currentOrderDocument();
+  const status = orderElement('orderDetailError');
+  status.textContent = '';
+  if (!doc.order.buyer_id) {
+    status.textContent = 'Este pedido não está vinculado a um cadastro de cliente com e-mail. Você pode baixar o PDF.';
     return;
   }
-  page.opener = null;
-  const title = orderEsc(orderElement('orderDetailTitle').textContent);
-  page.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>'+title+'</title><style>'+
-    '@page{size:A4;margin:14mm}body{font:13px system-ui;color:#172723}h1{font-size:23px;margin:6px 0 16px}.order-facts{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}dt{font-weight:bold}dd{margin:0;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin:16px 0}td,th{border:1px solid #bfcac2;padding:6px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}.num{text-align:right}.order-notes{white-space:pre-wrap;overflow-wrap:anywhere}'+
-    '</style><strong>Frigorífico Ovino</strong><h1>'+title+'</h1>'+orderElement('orderDetail').innerHTML+'</html>');
-  page.document.close();
-  page.focus();
-  page.print();
+  button.disabled = true;
+  try {
+    const [buyer] = await buyerRequest({id:'eq.'+doc.order.buyer_id,select:'email'});
+    if (!detailDialog.open || selectedOrder?.id!==doc.order.id || selectedOrderIsNote!==doc.isNote) return;
+    const email = buyer?.email?.trim();
+    if (!registeredEmail(email)) {
+      status.textContent = 'Cadastre um e-mail válido para este cliente em Cadastros para preparar o envio.';
+      return;
+    }
+    emailDocument = {...doc,email};
+    orderElement('orderEmailRecipient').textContent = email;
+    orderElement('orderEmailSubject').textContent = doc.subject;
+    orderElement('orderEmailCompose').href = 'mailto:'+email.split('@').map(encodeURIComponent).join('@')+
+      '?subject='+encodeURIComponent(doc.subject)+'&body='+encodeURIComponent(orderEmailMessage(doc.subject));
+    orderEmailDialog.showModal();
+  } catch {
+    if (detailDialog.open && selectedOrder?.id===doc.order.id) status.textContent = 'Não foi possível consultar o e-mail do cadastro. Tente novamente.';
+  } finally {
+    button.disabled = false;
+  }
 });
+orderElement('downloadEmailPdf').addEventListener('click',()=>{
+  if (activeSession && emailDocument) downloadOrderDocument(emailDocument);
+});
+orderElement('downloadOrderDraft').addEventListener('click',()=>{
+  if (!activeSession || !emailDocument) return;
+  const {order,isNote,code,email,subject} = emailDocument;
+  const pdf = orderPdfBytes(order,isNote);
+  const draft = orderEmailDraft(email,subject,code,pdf,'frigovino-'+crypto.randomUUID());
+  saveOrderFile(draft,code+'.eml','message/rfc822');
+});
+orderElement('closeOrderEmail').addEventListener('click',()=>orderEmailDialog.close());
+orderEmailDialog.addEventListener('close',()=>{emailDocument = undefined;});
 
 orderElement('ordersList').addEventListener('click',event=>{
   const button = event.target.closest('[data-order-view],[data-order-note]');
@@ -3728,7 +3948,6 @@ let buyerSearchVersion = 0;
 
 const buyerSearchKey = value => value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
 const cleanBuyerName = value => value.trim().replace(/\s+/g,' ');
-const buyerContact = buyer => [buyer.phone,buyer.email].filter(Boolean).join(' · ');
 
 function safeBuyerDetails(record) {
   if (!record) return {};
@@ -3782,7 +4001,6 @@ function selectOrderBuyer(buyer) {
   selectedBuyer = buyer;
   buyerInput.value = buyer.name;
   buyerInput.setCustomValidity('');
-  orderForm.elements.contact.value = buyerContact(buyer);
   orderElement('buyerSearchStatus').textContent = '';
   closeBuyerChoices();
 }
@@ -3848,7 +4066,6 @@ orderElement('registerBuyerFromOrder').addEventListener('click',()=>{
 buyerInput.addEventListener('input',()=>{
   selectedBuyer = undefined;
   buyerInput.setCustomValidity('');
-  orderForm.elements.contact.value = '';
   searchOrderBuyers();
 });
 buyerInput.addEventListener('focus',searchOrderBuyers);
