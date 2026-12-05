@@ -313,6 +313,13 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-notes{white-space:pre-wrap;overflow-wrap:anywhere}.order-detail-table{margin:10px 0}.order-detail-table td:first-child{min-width:120px}
 #orderDetailError:empty,#salesOrderError:empty{display:none}
 @media(max-width:560px){.order-fields{grid-template-columns:1fr}.order-panel .order-table{min-width:590px}}
+.buyer-picker{position:relative;min-width:0}
+.buyer-options{position:absolute;inset:100% 0 auto;z-index:2;max-height:190px;overflow:auto;background:white;border:1px solid #b7cbbd;border-radius:8px;box-shadow:0 8px 16px #142c2126}
+.buyer-options [role=option]{padding:9px 11px;cursor:pointer;font-size:13px;color:var(--green);display:flex;justify-content:space-between;gap:6px}
+.buyer-options [role=option]:hover,.buyer-options [aria-selected=true]{background:#e6f2e9}
+.buyer-options small{color:var(--muted);white-space:nowrap}
+#buyerSearchStatus{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+#buyerSearchStatus:empty,#buyerFormError:empty{display:none}
 </style>
 </head>
 <body>
@@ -431,9 +438,14 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="dialoghead"><h2 id="salesOrderTitle">Novo pedido de venda</h2><button type="button" id="closeSalesOrder" aria-label="Fechar">✕</button></div>
 <form id="salesOrderForm">
 <fieldset><legend>Comprador e entrega</legend><div class="order-fields">
-<label class="field">Comprador<input name="buyer" required maxlength="160" autocomplete="off"></label>
-<label class="field">CPF ou CNPJ<input name="document" maxlength="18" inputmode="numeric"></label>
-<label class="field">Contato do comprador<input name="contact" maxlength="160" placeholder="Telefone ou e-mail"></label>
+<div class="buyer-picker" id="buyerPicker">
+<label class="field" for="orderBuyerInput">Comprador</label>
+<input name="buyer" id="orderBuyerInput" required maxlength="160" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="buyerChoices" aria-expanded="false" aria-describedby="buyerSearchStatus" placeholder="Digite o nome do comprador" style="width:100%">
+<div class="buyer-options" id="buyerChoices" role="listbox" aria-label="Compradores cadastrados" hidden></div>
+<span id="buyerSearchStatus" role="status"></span>
+</div>
+<label class="field">CPF ou CNPJ<input name="document" readonly></label>
+<label class="field">Contato do comprador<input name="contact" readonly></label>
 <label class="field">Data prevista de entrega<input name="delivery" type="date"></label>
 <label class="field order-full">Endereço de entrega<input name="address" maxlength="350" placeholder="Rua, número, bairro, cidade, UF e CEP"></label>
 <label class="field order-full">Forma e condição de pagamento<input name="payment" required maxlength="160" placeholder="Ex. Pix à vista ou boleto em 30 dias"></label>
@@ -445,6 +457,19 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
 <p class="error" id="salesOrderError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelSalesOrder">Cancelar</button><button class="primary" id="saveSalesOrder" type="submit">Emitir pedido</button></div>
+</form>
+</dialog>
+<dialog class="wide" id="buyerDialog" aria-labelledby="buyerDialogTitle">
+<div class="dialoghead"><h2 id="buyerDialogTitle">Novo cadastro de cliente</h2><button type="button" id="closeBuyerDialog" aria-label="Fechar cadastro">✕</button></div>
+<form id="buyerForm">
+<div class="order-fields">
+<label class="field">Nome ou razão social<input name="name" maxlength="160" required></label>
+<label class="field">CPF ou CNPJ<input name="document" maxlength="18" inputmode="numeric"></label>
+<label class="field">Telefone<input name="phone" type="tel" maxlength="45"></label>
+<label class="field">E-mail<input name="email" type="email" maxlength="110"></label>
+</div>
+<p class="error" id="buyerFormError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelBuyer">Cancelar</button><button type="submit" class="primary">Salvar e usar no pedido</button></div>
 </form>
 </dialog>
 <dialog id="orderDetailDialog" class="wide" aria-labelledby="orderDetailTitle">
@@ -543,6 +568,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 'use strict';
 (() => {
 const cutCatalog = ['Carré francês','Carré short','Costela em tiras','Paleta','Pernil','Picanha','T-bone','Pescoço'];
+let refreshAdminBuyers;
+let pendingAdminBuyerSync;
 function startOvino() {
 const $ = id => document.getElementById(id);
 const formatKg = grams => (grams / 1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3}) + ' kg';
@@ -1579,8 +1606,10 @@ function saveExpense(event) {
   $('expenseDialog').close();
   $('notice').textContent = storageWarning || (editingExpenseId===null?'Nota de despesa registrada.':'Nota de despesa atualizada.');
 }
-function saveRegistryRecord(event) {
+let savingRegistryBuyer = false;
+async function saveRegistryRecord(event) {
   event.preventDefault();
+  if (savingRegistryBuyer) return;
   const addAnother = event.submitter?.id==='saveAnotherSupplier';
   const form = new FormData(event.currentTarget);
   const value = name=>String(form.get(name) ?? '').trim();
@@ -1612,6 +1641,24 @@ function saveRegistryRecord(event) {
   record.uf = record.uf.toUpperCase();
   const previous = previousSupplier || clients.find(item=>item.id===supplierContext.customerId);
   if (!record.address || record.address===previous?.address) record.address = addressLine(record) || record.address;
+  let directoryBuyer;
+  if (includesCustomer) {
+    const submit = event.submitter;
+    savingRegistryBuyer = true;
+    if (submit) submit.disabled = true;
+    supplierStatus('Sincronizando cadastro do cliente…');
+    try {
+      await pendingAdminBuyerSync();
+      const current = registeredCustomers().find(item=>item.id===supplierContext.customerId);
+      directoryBuyer = await saveDirectoryBuyer(record,current?.buyerDirectoryId);
+    } catch (error) {
+      return supplierStatus(error.message,true);
+    } finally {
+      savingRegistryBuyer = false;
+      if (submit) submit.disabled = false;
+    }
+    Object.assign(record,{name:directoryBuyer.name,doc:directoryBuyer.document,phone:directoryBuyer.phone,email:directoryBuyer.email});
+  }
   const next = structuredClone(state);
   if (includesSupplier) {
     const index = next.suppliers.findIndex(item=>item.doc===supplierContext.supplierDoc);
@@ -1621,8 +1668,9 @@ function saveRegistryRecord(event) {
   let saleId = 'fornecedor:'+doc;
   if (includesCustomer) {
     const id = supplierContext.customerId || 'CLI-'+(crypto.randomUUID?.() ?? Date.now()+'-'+Math.random().toString(36).slice(2));
-    const customer = {...record,id};
-    next.customers = supplierContext.customerId?clients.map(item=>item.id===id?customer:item):[...clients,customer];
+    const customer = {...record,id,buyerDirectoryId:directoryBuyer.id};
+    const currentClients = registeredCustomers();
+    next.customers = supplierContext.customerId?currentClients.map(item=>item.id===id?customer:item):[...currentClients,customer];
     saleId = id;
   }
   persistState(next);
@@ -2944,6 +2992,7 @@ function showView(view) {
     expenses:'Registre notas de despesas e consulte os valores por período.'
   }[view];
   if (view==='sales') renderStockSales();
+  if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
   if (view==='orders') void loadOrders();
   if (view==='expenses') renderExpenses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
@@ -2987,7 +3036,7 @@ document.addEventListener('click',event=>{
     try { applyInvoiceIssuer(purchaseImport.issuer); }
     catch (error) { supplierStatus(error.message,true); }
   }
-  if (['cancelSupplier','closeSupplier'].includes(button.id)) $('supplierDialog').close();
+  if (!savingRegistryBuyer && ['cancelSupplier','closeSupplier'].includes(button.id)) $('supplierDialog').close();
   if ('newRegistry' in button.dataset) openRegistryDialog();
   if (button.dataset.editCustomer) openRegistryDialog({customerId:button.dataset.editCustomer});
   if (button.id==='newExpense') openExpense();
@@ -3139,6 +3188,7 @@ $('supplierFields').innerHTML = supplierFields.map(purchaseField).join('')+
   '<div class="field full" id="registryFarms" hidden>'+field('Fazendas de origem (uma por linha)','<textarea name="farms" rows="3" maxlength="2000"></textarea>')+'</div>';
 $('supplierQuery').addEventListener('input',renderSuppliers);
 $('supplierForm').addEventListener('submit',saveRegistryRecord);
+$('supplierDialog').addEventListener('cancel',event=>{if (savingRegistryBuyer) event.preventDefault();});
 $('supplierForm').addEventListener('change',event=>{
   if (event.target.name==='registryRole') updateRegistryRole();
   if (event.target.name==='doc' && !event.target.readOnly) {
@@ -3177,6 +3227,51 @@ $('salesQuery').addEventListener('input',renderStockSales);
 $('salesStatus').addEventListener('change',renderStockSales);
 $('notice').textContent = storageWarning;
 render();
+let buyerSync;
+pendingAdminBuyerSync = () => buyerSync;
+refreshAdminBuyers = function refreshBuyers() {
+  if (buyerSync) return buyerSync;
+  buyerSync = (async ()=>{
+    let directory = await allDirectoryBuyers();
+    if (activeSession?.role!=='admin') return;
+    const known = new Set(directory.map(buyerIdentity));
+    const missing = new Map();
+    for (const customer of registeredCustomers()) {
+      if (customer.buyerDirectoryId) continue;
+      const record = buyerRecord(customer);
+      if (record.name && !known.has(buyerIdentity(record))) missing.set(buyerIdentity(record),record);
+    }
+    const imports = [...missing.values()];
+    for (let index=0;index<imports.length;index+=100) {
+      await buyerRequest({on_conflict:'identity_key'},{method:'POST',body:imports.slice(index,index+100),
+        prefer:'resolution=ignore-duplicates,return=minimal'});
+    }
+    if (imports.length) directory = await allDirectoryBuyers();
+    if (activeSession?.role!=='admin') return;
+    const local = registeredCustomers();
+    const byId = new Map(local.filter(item=>item.buyerDirectoryId).map(item=>[item.buyerDirectoryId,item]));
+    const byIdentity = new Map(local.filter(item=>!item.buyerDirectoryId).map(item=>[buyerIdentity(buyerRecord(item)),item]));
+    const merged = new Map(local.map(item=>[item.id,item]));
+    for (const buyer of directory) {
+      const existing = byId.get(buyer.id) || byIdentity.get(buyerIdentity(buyer));
+      const customer = {...existing,id:existing?.id || 'CLI-'+buyer.id,buyerDirectoryId:buyer.id,
+        name:buyer.name,doc:buyer.document,phone:buyer.phone,email:buyer.email};
+      merged.set(customer.id,customer);
+    }
+    const customers = [...merged.values()];
+    if (JSON.stringify(state.customers)!==JSON.stringify(customers)) {
+      persistState({...state,customers});
+      renderCustomers();
+    }
+  })().finally(()=>{buyerSync = undefined;});
+  return buyerSync;
+};
+
+function showBuyerSyncError() {
+  if (activeSession?.role==='admin') $('notice').textContent = 'Não foi possível sincronizar os cadastros de clientes. Tente novamente.';
+}
+
+void refreshAdminBuyers().catch(showBuyerSyncError);
 }
 
 const authConfig = {"url":"https://zueiatlyevcawqomkjht.supabase.co","publishableKey":"sb_publishable_exCio4AlsarFIhc8d_1mmw_ZrtXz2Ah"};
@@ -3337,11 +3432,11 @@ let selectedOrder;
 let pendingOrderId;
 let savingOrder = false;
 
-async function orderRequest(query,{method='GET',body}={}) {
-  const response = await fetch(authConfig.url+'/rest/v1/ovino_sales_orders?'+new URLSearchParams(query),{
+async function orderRequest(query,{method='GET',body,resource='ovino_sales_orders',prefer='return=representation'}={}) {
+  const response = await fetch(authConfig.url+'/rest/v1/'+resource+'?'+new URLSearchParams(query),{
     method,cache:'no-store',signal:AbortSignal.timeout(12000),
     headers:{apikey:authConfig.publishableKey,Authorization:'Bearer '+activeSession.token,
-      'Content-Type':'application/json',Prefer:'return=representation'},
+      'Content-Type':'application/json',Prefer:prefer},
     body:body ? JSON.stringify(body) : undefined
   });
   if (!response.ok) {
@@ -3350,13 +3445,14 @@ async function orderRequest(query,{method='GET',body}={}) {
       void endAdminSession();
       throw new Error('Entre novamente para continuar.');
     }
-    if (error.code==='23505' && method==='POST') {
+    if (error.code==='23505' && method==='POST' && resource==='ovino_sales_orders') {
       const existing = await orderRequest({id:'eq.'+body.id});
       if (existing.length===1) return existing;
     }
+    if (resource==='ovino_buyers' && error.code==='23505') throw new Error('Este documento já consta em outro cadastro.');
     throw new Error(error.code==='22023' ? error.message : 'Não foi possível concluir a operação. Tente novamente.');
   }
-  return response.json();
+  return prefer.includes('return=minimal') || response.status===204 ? [] : response.json();
 }
 
 function renderOrders() {
@@ -3437,17 +3533,22 @@ async function saveSalesOrder(event) {
   if (savingOrder) return;
   const message = orderElement('salesOrderError');
   const values = new FormData(orderForm);
-  const body = Object.fromEntries(['buyer','document','contact','address','payment','delivery','notes'].map(name=>[name,values.get(name).trim()]));
+  const body = Object.fromEntries(['address','payment','delivery','notes'].map(name=>[name,values.get(name).trim()]));
   body.id = pendingOrderId;
-  body.document = body.document.replace(/\D/g,'');
+  if (!selectedBuyer || buyerInput.value!==selectedBuyer.name) {
+    message.textContent = 'Escolha um comprador cadastrado ou use “+ Adicionar cadastro”.';
+    buyerInput.focus();
+    searchOrderBuyers();
+    return;
+  }
+  body.buyer_id = selectedBuyer.id;
   body.delivery ||= null;
   body.items = Array.from(orderItems.rows,row=>({
     product:row.querySelector('[name=product]').value.trim(),unit:row.querySelector('[name=unit]').value,
     qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber
   }));
-  if (!body.buyer || !body.payment || body.items.some(item=>!item.product) ||
-    (values.get('document').trim() && !/^([0-9]{11}|[0-9]{14})$/.test(body.document))) {
-    message.textContent = 'Confira o comprador, o CPF ou CNPJ, a condição de pagamento e os produtos.';
+  if (!body.payment || body.items.some(item=>!item.product)) {
+    message.textContent = 'Confira a condição de pagamento e os produtos.';
     return;
   }
   savingOrder = true;
@@ -3533,7 +3634,10 @@ orderElement('ordersList').addEventListener('click',event=>{
   if (order) showOrderDetail(order,button.dataset.orderNote ? 'note' : 'order');
 });
 orderElement('newSalesOrder').addEventListener('click',()=>{
+  selectedBuyer = undefined;
+  closeBuyerChoices();
   orderForm.reset();
+  orderElement('buyerSearchStatus').textContent = '';
   orderItems.replaceChildren();
   orderElement('salesOrderError').textContent = '';
   pendingOrderId = crypto.randomUUID();
@@ -3555,6 +3659,198 @@ orderDialog.addEventListener('cancel',event=>{if (savingOrder) event.preventDefa
 for (const id of ['cancelSalesOrder','closeSalesOrder']) orderElement(id).addEventListener('click',()=>orderDialog.close());
 orderElement('closeOrderDetail').addEventListener('click',()=>detailDialog.close());
 orderElement('representativeLogout').addEventListener('click',endAdminSession);
+
+const buyerInput = orderForm.elements.buyer;
+const buyerChoices = orderElement('buyerChoices');
+const buyerBox = orderElement('buyerPicker');
+const buyerDialog = orderElement('buyerDialog');
+const buyerForm = orderElement('buyerForm');
+const buyerSelectFields = 'id,name,document,phone,email';
+let selectedBuyer;
+let buyerResults = [];
+let buyerActiveIndex = -1;
+let buyerSearchTimer;
+let buyerSearchVersion = 0;
+
+const buyerDigits = value => String(value || '').replace(/\D/g,'');
+const buyerSearchKey = value => value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
+const cleanBuyerName = value => value.trim().replace(/\s+/g,' ');
+const buyerContact = buyer => [buyer.phone,buyer.email].filter(Boolean).join(' · ');
+
+function buyerRecord(record) {
+  const document = buyerDigits(record.document || record.doc);
+  return {name:cleanBuyerName(record.name).slice(0,160),document:/^(\d{11}|\d{14})$/.test(document)?document:'',
+    phone:(record.phone || '').trim().slice(0,45),email:(record.email || '').trim().slice(0,110)};
+}
+const buyerIdentity = record => record.document ? 'doc:'+record.document : 'nome:'+buyerSearchKey(record.name);
+const buyerRequest = (query,options) => orderRequest(query,{...options,resource:'ovino_buyers'});
+
+async function saveDirectoryBuyer(record,id) {
+  const body = buyerRecord(record);
+  const [buyer] = id
+    ? await buyerRequest({id:'eq.'+id},{method:'PATCH',body})
+    : await buyerRequest({on_conflict:'identity_key'},{method:'POST',body,prefer:'resolution=ignore-duplicates,return=representation'});
+  if (buyer) return buyer;
+  if (id) throw new Error('Não foi possível atualizar o cadastro do comprador.');
+  const [existing] = await buyerRequest({identity_key:'eq.'+buyerIdentity(body),select:buyerSelectFields});
+  if (!existing) throw new Error('Não foi possível abrir o cadastro do comprador.');
+  return existing;
+}
+
+async function allDirectoryBuyers() {
+  const records = [];
+  let page;
+  do {
+    const query = {select:buyerSelectFields,order:'id.asc',limit:200};
+    if (records.length) query.id = 'gt.'+records.at(-1).id;
+    page = await buyerRequest(query);
+    records.push(...page);
+  } while (page.length===200);
+  return records;
+}
+
+function closeBuyerChoices() {
+  clearTimeout(buyerSearchTimer);
+  buyerSearchVersion++;
+  buyerChoices.hidden = true;
+  buyerInput.setAttribute('aria-expanded','false');
+  buyerInput.removeAttribute('aria-activedescendant');
+}
+
+function selectOrderBuyer(buyer) {
+  selectedBuyer = buyer;
+  buyerInput.value = buyer.name;
+  buyerInput.setCustomValidity('');
+  orderForm.elements.document.value = buyer.document || '';
+  orderForm.elements.contact.value = buyerContact(buyer);
+  orderElement('buyerSearchStatus').textContent = '';
+  closeBuyerChoices();
+}
+
+function showBuyerResults(results,offerAdd,message='') {
+  buyerResults = [...results,...(offerAdd ? [null] : [])];
+  buyerActiveIndex = -1;
+  buyerInput.removeAttribute('aria-activedescendant');
+  buyerChoices.innerHTML = buyerResults.map((buyer,index)=>
+    '<div role="option" aria-selected="false" id="buyerOption'+index+'" data-index="'+index+'">'+
+    (buyer ? '<strong>'+orderEsc(buyer.name)+'</strong>'+(buyer.document?'<small>'+orderEsc(buyer.document)+'</small>':'') :
+      '<strong>+ Adicionar cadastro</strong>')+'</div>').join('');
+  buyerChoices.hidden = buyerResults.length===0;
+  buyerInput.setAttribute('aria-expanded',String(!buyerChoices.hidden));
+  orderElement('buyerSearchStatus').textContent = message;
+}
+
+function searchOrderBuyers() {
+  clearTimeout(buyerSearchTimer);
+  const version = ++buyerSearchVersion;
+  const name = cleanBuyerName(buyerInput.value);
+  if (selectedBuyer || name.length<2) {
+    showBuyerResults([],false,name.length===1?'Digite mais uma letra para buscar.':'');
+    return;
+  }
+  showBuyerResults([],false,'Buscando compradores…');
+  buyerSearchTimer = setTimeout(async ()=>{
+    try {
+      if (activeSession.role==='admin') await pendingAdminBuyerSync?.();
+      if (version!==buyerSearchVersion) return;
+      const key = buyerSearchKey(name);
+      const term = key.replace(/[%*_\\]/g,'');
+      const results = await buyerRequest({select:buyerSelectFields,search_name:'ilike.*'+term+'*',order:'search_name.asc,id.asc',limit:15});
+      if (version!==buyerSearchVersion) return;
+      showBuyerResults(results,!results.some(buyer=>buyerSearchKey(buyer.name)===key),
+        results.length?'Escolha um cadastro na lista.':'Nenhum comprador encontrado.');
+    } catch {
+      if (version===buyerSearchVersion) showBuyerResults([],false,'Não foi possível consultar os cadastros. Tente novamente.');
+    }
+  },200);
+}
+
+function useBuyerChoice(index) {
+  if (index<0 || index>=buyerResults.length) return;
+  const buyer = buyerResults[index];
+  if (buyer) {
+    selectOrderBuyer(buyer);
+    return;
+  }
+  buyerForm.reset();
+  buyerForm.elements.name.value = cleanBuyerName(buyerInput.value);
+  orderElement('buyerFormError').textContent = '';
+  closeBuyerChoices();
+  buyerDialog.showModal();
+  buyerForm.elements.document.focus();
+}
+
+let savingBuyer = false;
+buyerForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (savingBuyer) return;
+  const fields = new FormData(buyerForm);
+  const buyer = Object.fromEntries(fields);
+  const document = buyerDigits(buyer.document);
+  const error = orderElement('buyerFormError');
+  if (!cleanBuyerName(buyer.name) || (buyer.document.trim() && !/^(\d{11}|\d{14})$/.test(document))) {
+    error.textContent = 'Confira o nome e o CPF ou CNPJ do comprador.';
+    return;
+  }
+  savingBuyer = true;
+  const submit = event.submitter;
+  if (submit) submit.disabled = true;
+  error.textContent = '';
+  try {
+    const saved = await saveDirectoryBuyer(buyer);
+    buyerDialog.close();
+    selectOrderBuyer(saved);
+    orderElement('buyerSearchStatus').textContent = '';
+    orderForm.elements.delivery.focus();
+    if (activeSession.role==='admin') void refreshAdminBuyers?.().catch(()=>{});
+  } catch (failure) {
+    error.textContent = failure.message;
+  } finally {
+    savingBuyer = false;
+    if (submit) submit.disabled = false;
+  }
+});
+buyerDialog.addEventListener('cancel',event=>{if (savingBuyer) event.preventDefault();});
+for (const id of ['closeBuyerDialog','cancelBuyer']) orderElement(id).addEventListener('click',()=>{
+  if (!savingBuyer) buyerDialog.close();
+});
+
+buyerInput.addEventListener('input',()=>{
+  selectedBuyer = undefined;
+  buyerInput.setCustomValidity('');
+  orderForm.elements.document.value = '';
+  orderForm.elements.contact.value = '';
+  searchOrderBuyers();
+});
+buyerInput.addEventListener('focus',searchOrderBuyers);
+buyerBox.addEventListener('focusout',event=>{if (!buyerBox.contains(event.relatedTarget)) closeBuyerChoices();});
+buyerChoices.addEventListener('mousedown',event=>event.preventDefault());
+buyerChoices.addEventListener('click',event=>{
+  const option = event.target.closest('[data-index]');
+  if (option) useBuyerChoice(Number(option.dataset.index));
+});
+buyerInput.addEventListener('keydown',event=>{
+  if (buyerChoices.hidden) return;
+  if (event.key==='Escape') {
+    event.preventDefault();
+    closeBuyerChoices();
+  } else if (event.key==='Enter') {
+    event.preventDefault();
+    useBuyerChoice(buyerActiveIndex<0 ? 0 : buyerActiveIndex);
+  } else if (['ArrowDown','ArrowUp'].includes(event.key)) {
+    event.preventDefault();
+    const delta = event.key==='ArrowDown'?1:-1;
+    buyerActiveIndex = buyerActiveIndex<0?(delta===1?0:buyerResults.length-1):
+      (buyerActiveIndex+delta+buyerResults.length)%buyerResults.length;
+    for (const [index,option] of Array.from(buyerChoices.children).entries()) {
+      option.setAttribute('aria-selected',String(index===buyerActiveIndex));
+    }
+    const current = buyerChoices.children[buyerActiveIndex];
+    buyerInput.setAttribute('aria-activedescendant',current.id);
+    current.scrollIntoView({block:'nearest'});
+  }
+});
+orderDialog.addEventListener('close',closeBuyerChoices);
 
 restoreAdminSession();
 })();
