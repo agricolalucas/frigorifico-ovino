@@ -370,6 +370,16 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
   #supplierForm{padding-inline:12px}
   #supplierForm .formfooter{margin-inline:-12px;padding-inline:12px}
 }
+.payment-picker-heading{margin-bottom:5px}
+.payment-picker-heading label{font-weight:700;font-size:13px}
+.payment-picker-heading button{padding:4px 8px;font-size:12px}
+#orderPaymentTerm{width:100%}
+#orderPaymentStatus{margin:4px 0 0;font-size:12px;color:var(--muted)}
+#orderPaymentStatus:empty,#paymentTermError:empty{display:none}
+.payment-dates{display:flex;flex-wrap:wrap;gap:5px 8px;list-style:none;padding:0;margin:5px 0 8px}
+.payment-dates li{border-radius:5px;background:#edf4ee;padding:3px 7px;font-size:12px;color:#1b4837}
+.payment-caption{display:block;margin-top:8px;font-weight:700;font-size:12px}
+#paymentDaysHelp{font-weight:400;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -432,6 +442,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="panelhead registry-switch" role="group" aria-label="Tipos de cadastro">
 <button type="button" id="showPeopleRegistry" aria-pressed="true">Clientes e fornecedores</button>
 <button type="button" id="showProductsRegistry" aria-pressed="false">Produtos</button>
+<button type="button" id="showPaymentRegistry" aria-pressed="false">Condições de pagamento</button>
 </div>
 <div id="peopleRegistry"><section class="registrySection"><div class="panelhead"><h2>Fornecedores de ovinos</h2></div>
 <div class="filter"><input id="supplierQuery" type="search" aria-label="Buscar fornecedores" placeholder="Buscar por nome, CPF, CNPJ ou fazenda"></div>
@@ -446,6 +457,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
 <p id="productCatalogStatus" class="order-message" role="status"></p>
 <div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th>Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
+</section>
+<section id="paymentRegistry" class="registrySection" aria-labelledby="paymentRegistryTitle" hidden>
+<div class="panelhead order-toolbar"><h2 id="paymentRegistryTitle">Condições de pagamento</h2><button type="button" id="newRegistryPayment" class="primary">+ Nova condição</button></div>
+<p id="paymentRegistryStatus" class="order-message" role="status"></p>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Condição</th><th>Tipo</th><th>Dias</th><th>Ação</th></tr></thead><tbody id="paymentRegistryRows"></tbody></table></div>
 </section>
 </section>
 <section id="sales" hidden>
@@ -507,7 +523,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </div>
 <label class="field">Data prevista de entrega<input name="delivery" type="date"></label>
 <label class="field order-full">Endereço de entrega<input name="address" maxlength="350" placeholder="Rua, número, bairro, cidade, UF e CEP"></label>
-<label class="field order-full">Forma e condição de pagamento<input name="payment" required maxlength="160" placeholder="Ex. Pix à vista ou boleto em 30 dias"></label>
+<div class="order-full"><div class="order-toolbar payment-picker-heading"><label for="orderPaymentTerm">Forma e condição de pagamento</label><button type="button" id="newPaymentFromOrder">+ Cadastrar condição</button></div>
+<select id="orderPaymentTerm" name="payment_id" required aria-describedby="orderPaymentStatus"><option value="">Selecione a condição</option></select>
+<p id="orderPaymentStatus" role="status"></p><div id="orderPaymentPreview" aria-live="polite"></div></div>
 </div></fieldset>
 <fieldset><legend>Produtos</legend>
 <div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th>Quantidade</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
@@ -516,6 +534,18 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
 <p class="error" id="salesOrderError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelSalesOrder">Cancelar</button><button class="primary" id="saveSalesOrder" type="submit">Emitir pedido</button></div>
+</form>
+</dialog>
+<dialog id="paymentTermDialog" class="wide" aria-labelledby="paymentTermTitle">
+<div class="dialoghead"><h2 id="paymentTermTitle">Nova condição de pagamento</h2><button type="button" id="closePaymentTerm" aria-label="Fechar condição de pagamento">✕</button></div>
+<form id="paymentTermForm">
+<div class="order-fields">
+<label class="field">Nome da condição<input name="name" maxlength="100" required placeholder="Ex. 30/60/90 dias"></label>
+<label class="field">Tipo<select name="kind" required><option value="pix">Pix</option><option value="prazo">A prazo</option><option value="avista">À vista</option></select></label>
+<label class="field order-full">Dias para vencimento<input name="days" required maxlength="150" placeholder="Ex. 30, 60, 90" aria-describedby="paymentDaysHelp"><small id="paymentDaysHelp">Separe os prazos por vírgula. Use 0 para vencimento no dia da emissão.</small></label>
+</div>
+<p class="error" id="paymentTermError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelPaymentTerm">Cancelar</button><button type="submit" id="savePaymentTerm" class="primary">Salvar condição</button></div>
 </form>
 </dialog>
 <dialog class="wide" id="productCatalogDialog" aria-labelledby="productCatalogTitle">
@@ -3072,21 +3102,25 @@ $('form').addEventListener('submit',event=>{
   $('dialog').close();
   if (liveLot) openForm('settlement',liveLot.purchaseId);
 });
-function showRegistryProducts(show) {
-  $('peopleRegistry').hidden = show;
-  $('productsRegistry').hidden = !show;
-  $('showPeopleRegistry').setAttribute('aria-pressed',String(!show));
-  $('showProductsRegistry').setAttribute('aria-pressed',String(show));
-  $('newRegistry').hidden = show;
-  if (show) void refreshProductCatalog().catch(()=>{});
+const registrySections = {people:['peopleRegistry','showPeopleRegistry'],products:['productsRegistry','showProductsRegistry'],
+  payment:['paymentRegistry','showPaymentRegistry']};
+function showRegistrySection(section) {
+  for (const [key,[panel,button]] of Object.entries(registrySections)) {
+    $(panel).hidden = key!==section;
+    $(button).setAttribute('aria-pressed',String(key===section));
+  }
+  $('newRegistry').hidden = section!=='people';
+  if (section==='products') void refreshProductCatalog().catch(()=>{});
+  if (section==='payment') void refreshPaymentTerms();
 }
-$('showPeopleRegistry').addEventListener('click',()=>showRegistryProducts(false));
-$('showProductsRegistry').addEventListener('click',()=>showRegistryProducts(true));
+for (const [section,[,button]] of Object.entries(registrySections)) {
+  $(button).addEventListener('click',()=>showRegistrySection(section));
+}
 function showView(view) {
   for (const section of ['stock','purchase','cadastros','sales','expenses','orders']) $(section).hidden = section!==view;
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
-  $('newRegistry').hidden = view!=='cadastros' || !$('productsRegistry').hidden;
+  $('newRegistry').hidden = view!=='cadastros' || $('peopleRegistry').hidden;
   $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
@@ -3099,6 +3133,7 @@ function showView(view) {
   if (view==='sales') renderStockSales();
   if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
   if (view==='cadastros' && !$('productsRegistry').hidden) void refreshProductCatalog().catch(()=>{});
+  if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
   if (view==='orders') void loadOrders();
   if (view==='expenses') renderExpenses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
@@ -3383,7 +3418,7 @@ void refreshAdminBuyers().catch(showBuyerSyncError);
 function openCatalogFromLink() {
   if (location.hash!=='#produtos') return;
   showView('cadastros');
-  showRegistryProducts(true);
+  showRegistrySection('products');
 }
 window.addEventListener('hashchange',openCatalogFromLink);
 openCatalogFromLink();
@@ -3565,6 +3600,7 @@ async function orderRequest(query,{method='GET',body,resource='ovino_sales_order
       const existing = await orderRequest({id:'eq.'+body.id});
       if (existing.length===1) return existing;
     }
+    if (resource==='ovino_payment_terms' && error.code==='23505') throw new Error('Já existe uma condição de pagamento com esse nome.');
     if (resource==='ovino_products' && error.code==='23505') throw new Error('O código ou a descrição já está no cadastro de produtos.');
     if (resource==='ovino_buyers' && error.code==='23505') throw new Error('Este documento já consta em outro cadastro.');
     throw new Error(error.code==='22023' ? error.message : 'Não foi possível concluir a operação. Tente novamente.');
@@ -3652,7 +3688,7 @@ async function saveSalesOrder(event) {
   if (savingOrder) return;
   const message = orderElement('salesOrderError');
   const values = new FormData(orderForm);
-  const body = Object.fromEntries(['address','payment','delivery','notes'].map(name=>[name,values.get(name).trim()]));
+  const body = Object.fromEntries(['address','payment_id','delivery','notes'].map(name=>[name,values.get(name).trim()]));
   body.id = pendingOrderId;
   if (!selectedBuyer || buyerInput.value!==selectedBuyer.name) {
     message.textContent = 'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
@@ -3663,7 +3699,7 @@ async function saveSalesOrder(event) {
   body.buyer_id = selectedBuyer.id;
   body.delivery ||= null;
   const unselected = Array.from(orderItems.rows).find(row=>!selectionForOrderRow.has(row));
-  if (unselected || !body.payment) {
+  if (unselected || !body.payment_id) {
     message.textContent = unselected?'Selecione um produto cadastrado em cada item do pedido.':'Confira a condição de pagamento.';
     if (unselected) {
       unselected.querySelector('[name=product]').focus();
@@ -3706,6 +3742,7 @@ function showOrderDetail(order,documentType) {
   if (note) facts.splice(2,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
   orderElement('orderDetail').innerHTML = '<dl class="order-facts">'+facts.map(([label,value])=>
     '<div><dt>'+label+'</dt><dd>'+orderEsc(value||'—')+'</dd></div>').join('')+'</dl>'+
+    paymentDatesMarkup(order.payment_schedule,'Vencimentos')+
     '<div class="tablewrap order-detail-table"><table class="order-table"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th>'+
     '<th class="num">Quantidade</th><th class="num">Preço unitário</th><th class="num">Subtotal</th></tr></thead><tbody>'+
     order.items.map(item=>'<tr><td>'+orderEsc(item.code || '—')+'</td><td>'+orderEsc(item.product)+'</td><td>'+orderEsc(item.unit)+'</td><td class="num">'+orderQty.format(item.qty)+
@@ -3761,7 +3798,40 @@ function wrapOrderText(value,max) {
   });
 }
 
-function orderPdfBytes(order,isNote) {
+function formatCustomerDocument(document) {
+  return String(document || '')
+    .replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4')
+    .replace(/^([A-Z0-9]{2})([A-Z0-9]{3})([A-Z0-9]{3})([A-Z0-9]{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+}
+
+function customerPdfFacts(order,customer) {
+  const record = customer || order.buyer_snapshot || {};
+  const details = record.details || {};
+  const facts = [
+    ['Nome ou razão social',record.name || order.buyer],
+    ['CPF ou CNPJ',formatCustomerDocument(record.document || order.document)],
+    ['Logradouro',details.street],['Número',details.number],['Complemento',details.extra],
+    ['Bairro',details.district],['Município',details.city],['UF',details.uf],['CEP',details.zip]
+  ];
+  if (!details.street && details.address) facts.push(['Endereço cadastrado',details.address]);
+  for (const contact of configuredRegistryContacts({...details,phone:record.phone})) {
+    facts.push(['Contato e telefone',[contact.name,contact.phone].filter(Boolean).join(' · ')]);
+  }
+  for (const email of configuredContactEmails({...details,email:record.email})) {
+    facts.push(['E-mail '+emailPurposeLabels[email.purpose],email.address]);
+  }
+  return facts.filter(([,value])=>value);
+}
+
+const orderBuyerPdfFields = 'name,document,phone,email,details';
+async function customerForOrderPdf(order) {
+  if (order.buyer_snapshot) return order.buyer_snapshot;
+  if (!order.buyer_id) return null;
+  const [customer] = await buyerRequest({id:'eq.'+order.buyer_id,select:orderBuyerPdfFields});
+  return customer || null;
+}
+
+function orderPdfBytes(order,isNote,customer) {
   const code = orderNumber(order,isNote?'NV':'PV');
   const title = (isNote?'Nota de venda ':'Pedido de venda ')+code;
   const pages = [];
@@ -3783,19 +3853,32 @@ function orderPdfBytes(order,isNote) {
     y = 730;
   };
   const facts = [
-    ['Cliente',order.buyer],
     ['Data do pedido',orderDate.format(new Date(order.created_at))],
     ['Entrega prevista',orderDay(order.delivery)],['Endereço de entrega',order.address],
     ['Forma e condição de pagamento',order.payment]
   ];
-  if (isNote) facts.splice(2,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
-  addPage();
-  for (const [key,value] of facts) {
-    text(key,left,y,9,'Bold');
-    const lines = wrapOrderText(value,60);
-    for (const [index,line] of lines.entries()) text(line,230,y-index*13);
-    y -= Math.max(19,lines.length*13+6);
+  if (isNote) facts.splice(1,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
+  if (order.payment_schedule?.length) facts.push(['Vencimentos',order.payment_schedule.map(paymentDateLabel).join(' · ')]);
+  function writeFacts(heading,entries) {
+    if (y<94) addPage();
+    text(heading,left,y,11,'Bold');
+    y -= 19;
+    for (const [key,value] of entries) {
+      const lines = wrapOrderText(value,59);
+      if (y-lines.length*12<53) addPage();
+      text(key,left,y,9,'Bold');
+      for (const line of lines) {
+        text(line,214,y);
+        y -= 12;
+      }
+      y -= 4;
+    }
+    y -= 9;
   }
+  addPage();
+  writeFacts('Dados do cliente',customerPdfFacts(order,customer));
+  writeFacts('Dados do pedido',facts);
+  if (y<105) addPage();
   const columns = [42,104,310,351,421,492];
   const tableHeader = ()=>{
     y -= 9;
@@ -3909,12 +3992,25 @@ function currentOrderDocument() {
   return {order,isNote,code,subject:(isNote?'Nota de venda ':'Pedido de venda ')+code};
 }
 
-function downloadOrderDocument({order,isNote,code}) {
-  saveOrderFile(orderPdfBytes(order,isNote),code+'.pdf','application/pdf');
+function downloadOrderDocument({order,isNote,code,customer}) {
+  saveOrderFile(orderPdfBytes(order,isNote,customer),code+'.pdf','application/pdf');
 }
 
-orderElement('downloadOrderPdf').addEventListener('click',()=>{
-  if (activeSession && selectedOrder) downloadOrderDocument(currentOrderDocument());
+orderElement('downloadOrderPdf').addEventListener('click',async event=>{
+  if (!activeSession || !selectedOrder) return;
+  const button = event.currentTarget;
+  const doc = currentOrderDocument();
+  const status = orderElement('orderDetailError');
+  status.textContent = '';
+  button.disabled = true;
+  try {
+    doc.customer = await customerForOrderPdf(doc.order);
+    if (activeSession && detailDialog.open && selectedOrder?.id===doc.order.id && selectedOrderIsNote===doc.isNote) downloadOrderDocument(doc);
+  } catch {
+    if (detailDialog.open && selectedOrder?.id===doc.order.id) status.textContent = 'Não foi possível gerar o PDF com os dados do cliente. Tente novamente.';
+  } finally {
+    button.disabled = false;
+  }
 });
 orderElement('sendOrderEmail').addEventListener('click',async event=>{
   if (!activeSession || !selectedOrder) return;
@@ -3928,14 +4024,14 @@ orderElement('sendOrderEmail').addEventListener('click',async event=>{
   }
   button.disabled = true;
   try {
-    const [buyer] = await buyerRequest({id:'eq.'+doc.order.buyer_id,select:'email,details'});
+    const [buyer] = await buyerRequest({id:'eq.'+doc.order.buyer_id,select:orderBuyerPdfFields});
     if (!detailDialog.open || selectedOrder?.id!==doc.order.id || selectedOrderIsNote!==doc.isNote) return;
     const recipients = configuredContactEmails({...buyer?.details,email:buyer?.email});
     if (!recipients.length) {
       status.textContent = 'Cadastre um e-mail válido para este cliente em Cadastros para preparar o envio.';
       return;
     }
-    setOrderEmailRecipients(doc,recipients);
+    setOrderEmailRecipients({...doc,customer:doc.order.buyer_snapshot || buyer},recipients);
     orderElement('orderEmailSubject').textContent = doc.subject;
     orderEmailDialog.showModal();
   } catch {
@@ -3949,8 +4045,8 @@ orderElement('downloadEmailPdf').addEventListener('click',()=>{
 });
 orderElement('downloadOrderDraft').addEventListener('click',()=>{
   if (!activeSession || !emailDocument) return;
-  const {order,isNote,code,email,subject} = emailDocument;
-  const pdf = orderPdfBytes(order,isNote);
+  const {order,isNote,code,email,subject,customer} = emailDocument;
+  const pdf = orderPdfBytes(order,isNote,customer);
   const draft = orderEmailDraft(email,subject,code,pdf,'frigovino-'+crypto.randomUUID());
   saveOrderFile(draft,code+'.eml','message/rfc822');
 });
@@ -3971,6 +4067,8 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
   orderItems.replaceChildren();
   orderElement('salesOrderError').textContent = '';
   pendingOrderId = crypto.randomUUID();
+  renderPaymentTerms('');
+  void refreshPaymentTerms();
   void refreshProductCatalog().catch(()=>{
     if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Feche e abra o pedido para tentar novamente.';
   });
@@ -4637,6 +4735,159 @@ registryContactRows.addEventListener('click',event=>{
   if (!registryContactRows.children.length) addRegistryContactRow();
   addRegistryContactButton.disabled = registryContactRows.children.length>=maxRegistryContacts;
   addRegistryContactButton.focus();
+});
+
+const paymentKinds = {pix:'Pix',prazo:'A prazo',avista:'À vista'};
+const paymentPicker = orderElement('orderPaymentTerm');
+const paymentTermDialog = orderElement('paymentTermDialog');
+const paymentTermForm = orderElement('paymentTermForm');
+const paymentTermRows = orderElement('paymentRegistryRows');
+const paymentTermRequest = (query,options)=>orderRequest(query,{...options,resource:'ovino_payment_terms'});
+let paymentTerms = [];
+let loadingPaymentTerms;
+let editingPaymentTerm;
+let paymentTermFromOrder = false;
+let savingPaymentTerm = false;
+
+function parsePaymentDays(text,kind) {
+  const values = text.trim().split(/\s*[,;/]\s*|\s+/);
+  if (values.length>24 || values.some(value=>!/^\d{1,4}$/.test(value))) return null;
+  const days = values.map(Number).sort((a,b)=>a-b);
+  if (days.some(value=>value>3650) || new Set(days).size!==days.length) return null;
+  if ((kind==='avista' && (days.length!==1 || days[0]!==0)) || (kind==='prazo' && days.at(-1)===0)) return null;
+  return days;
+}
+
+function calculatePaymentDates(days,now=new Date()) {
+  const parts = Object.fromEntries(orderDate.formatToParts(now).map(({type,value})=>[type,value]));
+  const base = Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day));
+  return days.map(offset=>({days:offset,due:new Date(base+offset*86400000).toISOString().slice(0,10)}));
+}
+
+const paymentDayLabel = days => days===0?'No dia':days===1?'1 dia':days+' dias';
+const paymentDateLabel = entry => orderDay(entry.due)+' ('+paymentDayLabel(entry.days)+')';
+function paymentDatesMarkup(entries,caption) {
+  if (!entries?.length) return '';
+  return '<span class="payment-caption">'+caption+'</span><ul class="payment-dates">'+
+    entries.map(entry=>'<li>'+orderEsc(paymentDateLabel(entry))+'</li>').join('')+'</ul>';
+}
+
+function renderPaymentTerms(selected=paymentPicker.value) {
+  const ordered = [...paymentTerms].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  paymentPicker.replaceChildren(new Option('Selecione a condição',''),...ordered.map(term=>
+    new Option(term.name+' · '+term.days.map(paymentDayLabel).join(' / '),term.id)));
+  paymentPicker.value = ordered.some(term=>term.id===selected)?selected:'';
+  showPaymentPreview();
+  if (!paymentTermRows.isConnected) return;
+  paymentTermRows.innerHTML = ordered.map(term=>'<tr><td><strong>'+orderEsc(term.name)+'</strong></td><td>'+
+    orderEsc(paymentKinds[term.kind])+'</td><td>'+orderEsc(term.days.join(' / '))+'</td><td><button type="button" class="redirect" data-edit-payment-term="'+
+    orderEsc(term.id)+'">Editar</button></td></tr>').join('') ||
+    '<tr><td colspan="4" class="emptyrow">Nenhuma condição cadastrada.</td></tr>';
+}
+
+function showPaymentPreview() {
+  const selected = paymentTerms.find(term=>term.id===paymentPicker.value);
+  orderElement('orderPaymentPreview').innerHTML = selected ?
+    paymentDatesMarkup(calculatePaymentDates(selected.days),'Vencimentos previstos a partir da emissão') : '';
+}
+
+function refreshPaymentTerms() {
+  if (loadingPaymentTerms) return loadingPaymentTerms;
+  const orderStatus = orderElement('orderPaymentStatus');
+  const registryStatus = orderElement('paymentRegistryStatus');
+  orderStatus.textContent = 'Carregando condições…';
+  if (registryStatus.isConnected) registryStatus.textContent = 'Carregando condições…';
+  loadingPaymentTerms = (async ()=>{
+    try {
+      const entries = [];
+      let page;
+      do {
+        const query = {select:'id,name,kind,days',order:'id.asc',limit:200};
+        if (entries.length) query.id = 'gt.'+entries.at(-1).id;
+        page = await paymentTermRequest(query);
+        entries.push(...page);
+      } while (page.length===200);
+      paymentTerms = entries;
+      renderPaymentTerms();
+      orderStatus.textContent = '';
+      if (registryStatus.isConnected) registryStatus.textContent = '';
+    } catch {
+      orderStatus.textContent = 'Não foi possível consultar as condições. Clique no campo para tentar novamente.';
+      if (registryStatus.isConnected) registryStatus.textContent = 'Não foi possível consultar as condições. Abra esta seção novamente para tentar.';
+    } finally {
+      loadingPaymentTerms = undefined;
+    }
+  })();
+  return loadingPaymentTerms;
+}
+
+function updatePaymentTermKind() {
+  const fields = paymentTermForm.elements;
+  fields.days.readOnly = fields.kind.value==='avista';
+  if (fields.days.readOnly) fields.days.value = '0';
+}
+
+function openPaymentTerm(fromOrder,term) {
+  paymentTermFromOrder = fromOrder;
+  editingPaymentTerm = term;
+  paymentTermForm.reset();
+  const fields = paymentTermForm.elements;
+  fields.name.value = term?.name || '';
+  fields.kind.value = term?.kind || 'pix';
+  fields.days.value = term?.days.join(', ') || '0';
+  updatePaymentTermKind();
+  orderElement('paymentTermTitle').textContent = term?'Editar condição de pagamento':'Nova condição de pagamento';
+  orderElement('savePaymentTerm').textContent = fromOrder?'Salvar e usar no pedido':'Salvar condição';
+  orderElement('paymentTermError').textContent = '';
+  paymentTermDialog.showModal();
+  fields.name.focus();
+}
+
+paymentTermForm.elements.kind.addEventListener('change',updatePaymentTermKind);
+paymentTermForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (savingPaymentTerm) return;
+  const fields = paymentTermForm.elements;
+  const kind = fields.kind.value;
+  const body = {name:fields.name.value.trim(),kind,days:parsePaymentDays(fields.days.value,kind)};
+  const error = orderElement('paymentTermError');
+  if (!body.name || !body.days) {
+    error.textContent = 'Informe o nome e prazos distintos de 0 a 3650 dias. Em “A prazo”, pelo menos um prazo deve ser maior que zero.';
+    return;
+  }
+  const submit = orderElement('savePaymentTerm');
+  savingPaymentTerm = submit.disabled = true;
+  error.textContent = '';
+  try {
+    if (loadingPaymentTerms) await loadingPaymentTerms;
+    const [term] = editingPaymentTerm
+      ? await paymentTermRequest({id:'eq.'+editingPaymentTerm.id},{method:'PATCH',body})
+      : await paymentTermRequest({},{method:'POST',body});
+    if (!term) throw new Error('Não foi possível salvar a condição.');
+    paymentTerms = [...paymentTerms.filter(item=>item.id!==term.id),term];
+    renderPaymentTerms(paymentTermFromOrder?term.id:paymentPicker.value);
+    paymentTermDialog.close();
+    if (paymentTermFromOrder) paymentPicker.focus();
+  } catch (failure) {
+    error.textContent = failure.message;
+  } finally {
+    savingPaymentTerm = submit.disabled = false;
+  }
+});
+
+paymentTermDialog.addEventListener('cancel',event=>{if (savingPaymentTerm) event.preventDefault();});
+for (const id of ['closePaymentTerm','cancelPaymentTerm']) orderElement(id).addEventListener('click',()=>{
+  if (!savingPaymentTerm) paymentTermDialog.close();
+});
+orderElement('newPaymentFromOrder').addEventListener('click',()=>openPaymentTerm(true));
+orderElement('newRegistryPayment').addEventListener('click',()=>openPaymentTerm(false));
+paymentPicker.addEventListener('change',showPaymentPreview);
+paymentPicker.addEventListener('click',()=>{if (!paymentTerms.length) void refreshPaymentTerms();});
+paymentTermRows.addEventListener('click',event=>{
+  const edit = event.target.closest('[data-edit-payment-term]');
+  if (!edit) return;
+  const term = paymentTerms.find(item=>item.id===edit.dataset.editPaymentTerm);
+  if (term) openPaymentTerm(false,term);
 });
 
 restoreAdminSession();
