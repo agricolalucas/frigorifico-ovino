@@ -301,13 +301,25 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .adminLoginCard .brand{padding:0;margin-bottom:20px}.adminLoginCard .brand small{color:var(--muted)}
 .adminLoginCard h1{font-size:26px;margin-bottom:14px}.adminLoginCard form{display:grid;gap:11px}
 .adminLoginCard .primary{margin-top:3px}.adminLoginCard [role=status]{font-size:13px;color:#943725}.adminLoginCard [role=status]:empty{display:none}
+.order-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.order-toolbar h2{margin:0}.order-message{padding:0 18px 10px}.order-message:empty{display:none}
+.order-table :is(th,td){padding:8px 12px;font-size:13px}.order-table td small{display:block;color:var(--muted)}
+.order-table .order-actions{display:flex;gap:6px;flex-wrap:wrap}.order-actions button{padding:5px 8px;font-size:12px;white-space:nowrap}
+.order-fields,.order-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.order-full{grid-column:1/-1}.order-entry{min-width:645px}.order-entry th:first-child{width:38%}
+.order-entry :is(input,select){width:100%;min-width:75px;padding:6px}.order-entry :is(th,td){padding:5px}
+.order-total{margin-top:10px}.order-total output{margin-left:8px;color:var(--green)}
+.order-facts{margin:12px 0;padding:12px;background:#f2f6f2;border-radius:8px}.order-facts dt{font-size:12px;color:var(--muted);font-weight:650}.order-facts dd{margin:2px 0 0;overflow-wrap:anywhere}
+.order-notes{white-space:pre-wrap;overflow-wrap:anywhere}.order-detail-table{margin:10px 0}.order-detail-table td:first-child{min-width:120px}
+#orderDetailError:empty,#salesOrderError:empty{display:none}
+@media(max-width:560px){.order-fields{grid-template-columns:1fr}.order-panel .order-table{min-width:590px}}
 </style>
 </head>
 <body>
 <section class="adminLoginScreen" id="adminLoginScreen" aria-labelledby="adminLoginTitle">
 <div class="adminLoginCard">
 <div class="brand"><span class="brandmark" aria-hidden="true">❄</span><div><strong>Frigorífico Ovino</strong><small>Controle de estoque</small></div></div>
-<h1 id="adminLoginTitle">Acesso do administrador</h1>
+<h1 id="adminLoginTitle">Entrar no sistema</h1>
 <form id="adminLogin">
 <label class="field">E-mail<input name="email" type="email" autocomplete="username" required></label>
 <label class="field">Senha<input name="password" type="password" autocomplete="current-password" required></label>
@@ -323,6 +335,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" data-view="stock" aria-current="true">Estoque e lotes</button>
 <button type="button" data-view="purchase">Compra de ovinos vivos</button>
 <button type="button" data-view="cadastros">Cadastros</button>
+<button type="button" data-view="orders">Pedidos de venda</button>
 <button type="button" data-view="sales">Vendas</button>
 <button type="button" data-view="expenses">Despesas</button>
 </nav><div class="local">Registros salvos neste navegador.</div>
@@ -395,7 +408,51 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="tablewrap"><table class="expenseTable"><thead><tr><th>Emissão</th><th>Nota / Série</th><th>Fornecedor</th><th>Categoria / Descrição</th><th>Pagamento</th><th>Vencimento</th><th class="num">Valor</th><th>Ação</th></tr></thead><tbody id="expenseRows"></tbody></table></div>
 <div class="footer" id="expenseTotals" aria-live="polite"></div>
 </section>
+<section id="orders" hidden>
+<section class="panel order-panel">
+<div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<p id="ordersStatus" class="order-message" role="status"></p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table">
+<thead><tr><th>Pedido / Data</th><th>Comprador</th><th>Entrega</th><th class="num">Total</th><th>Situação</th><th>Ações</th></tr></thead>
+<tbody id="ordersList"></tbody></table></div>
+<div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
+</section>
+</section>
 </div></main></div>
+<section class="shell" id="representativeApp" hidden>
+<aside class="sidebar">
+<div class="brand"><span class="brandmark" aria-hidden="true">❄</span><div><strong>Frigorífico Ovino</strong><small>Portal do representante</small></div></div>
+<nav aria-label="Navegação principal"><button type="button" aria-current="true">Pedidos de venda</button></nav>
+</aside>
+<main class="main"><div class="top"><span>Portal do representante</span><button id="representativeLogout" class="redirect" type="button">Sair</button></div>
+<div class="body"><div class="heading"><div><h1>Pedidos de venda</h1><p>Emita pedidos e acompanhe a situação dos seus registros.</p></div></div><div id="representativeOrders"></div></div></main>
+</section>
+<dialog id="salesOrderDialog" class="wide" aria-labelledby="salesOrderTitle">
+<div class="dialoghead"><h2 id="salesOrderTitle">Novo pedido de venda</h2><button type="button" id="closeSalesOrder" aria-label="Fechar">✕</button></div>
+<form id="salesOrderForm">
+<fieldset><legend>Comprador e entrega</legend><div class="order-fields">
+<label class="field">Comprador<input name="buyer" required maxlength="160" autocomplete="off"></label>
+<label class="field">CPF ou CNPJ<input name="document" maxlength="18" inputmode="numeric"></label>
+<label class="field">Contato do comprador<input name="contact" maxlength="160" placeholder="Telefone ou e-mail"></label>
+<label class="field">Data prevista de entrega<input name="delivery" type="date"></label>
+<label class="field order-full">Endereço de entrega<input name="address" maxlength="350" placeholder="Rua, número, bairro, cidade, UF e CEP"></label>
+<label class="field order-full">Forma e condição de pagamento<input name="payment" required maxlength="160" placeholder="Ex. Pix à vista ou boleto em 30 dias"></label>
+</div></fieldset>
+<fieldset><legend>Produtos</legend>
+<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Produto / descrição</th><th>Unidade</th><th>Quantidade</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
+<div class="order-toolbar order-total"><button type="button" id="addSalesOrderItem">+ Adicionar produto</button><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
+</fieldset>
+<label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
+<p class="error" id="salesOrderError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelSalesOrder">Cancelar</button><button class="primary" id="saveSalesOrder" type="submit">Emitir pedido</button></div>
+</form>
+</dialog>
+<dialog id="orderDetailDialog" class="wide" aria-labelledby="orderDetailTitle">
+<div class="dialoghead"><h2 id="orderDetailTitle"></h2><button type="button" id="closeOrderDetail" aria-label="Fechar">✕</button></div>
+<div id="orderDetail"></div><p class="error" id="orderDetailError" role="alert"></p>
+<div class="formfooter"><button type="button" id="printOrder">Imprimir / salvar PDF</button><button class="primary" type="button" id="issueSalesNote" hidden>Gerar nota de venda</button></div>
+</dialog>
+<datalist id="orderProducts"></datalist>
 <dialog id="dialog" aria-labelledby="formTitle"><div class="dialoghead"><h2 id="formTitle"></h2><button type="button" id="closeDialog" aria-label="Fechar">✕</button></div><form id="form"><div id="formContent"></div><p id="error" class="error" role="alert"></p><div class="formfooter"><button type="button" id="cancel">Cancelar</button><button type="submit" class="primary">Salvar movimento</button></div></form></dialog>
 <dialog id="supplierDialog" class="wide" aria-labelledby="supplierTitle"><div class="dialoghead"><h2 id="supplierTitle">Novo cadastro</h2><button type="button" id="closeSupplier" aria-label="Fechar cadastro">✕</button></div>
 <form id="supplierForm" autocomplete="off">
@@ -485,6 +542,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <script>
 'use strict';
 (() => {
+const cutCatalog = ['Carré francês','Carré short','Costela em tiras','Paleta','Pernil','Picanha','T-bone','Pescoço'];
 function startOvino() {
 const $ = id => document.getElementById(id);
 const formatKg = grams => (grams / 1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3}) + ' kg';
@@ -2269,7 +2327,6 @@ function showStockType(type) {
   selectedStockLots.clear();
   renderLots();
 }
-const cutCatalog = ['Carré francês','Carré short','Costela em tiras','Paleta','Pernil','Picanha','T-bone','Pescoço'];
 
 let labelQueue = [];
 
@@ -2873,19 +2930,21 @@ $('form').addEventListener('submit',event=>{
   if (liveLot) openForm('settlement',liveLot.purchaseId);
 });
 function showView(view) {
-  for (const section of ['stock','purchase','cadastros','sales','expenses']) $(section).hidden = section!==view;
+  for (const section of ['stock','purchase','cadastros','sales','expenses','orders']) $(section).hidden = section!==view;
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
   $('newRegistry').hidden = view!=='cadastros';
-  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',sales:'Vendas',expenses:'Despesas'}[view];
+  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
     cadastros:'Gerencie fornecedores, fazendas de origem e clientes.',
+    orders:'Emita pedidos e acompanhe as notas de venda.',
     sales:'Contas a receber e histórico de vendas.',
     expenses:'Registre notas de despesas e consulte os valores por período.'
   }[view];
   if (view==='sales') renderStockSales();
+  if (view==='orders') void loadOrders();
   if (view==='expenses') renderExpenses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
 }
@@ -3139,11 +3198,13 @@ async function authRequest(path,{token,body,method='GET'}={}) {
   });
 }
 
-async function verifyAdministrator(session) {
+async function verifyAccountRole(session) {
   const response = await authRequest('user',{token:session.token});
   if (!response.ok) return false;
   const account = await response.json();
-  return account.app_metadata?.frigorifico_admin===true;
+  if (account.app_metadata?.frigorifico_admin===true) return 'admin';
+  if (account.app_metadata?.frigorifico_representante===true) return 'representative';
+  return null;
 }
 
 function clearAdminSession() {
@@ -3157,8 +3218,18 @@ function enterApplication(session) {
   expirationTimer = setTimeout(endAdminSession,Math.max(0,session.expiresAt-Date.now()));
   loginForm.reset();
   loginScreen.hidden = true;
-  startOvino();
-  document.getElementById('ovinoApp').hidden = false;
+  document.getElementById('orderProducts').replaceChildren(...['Carcaça ovina',...cutCatalog].map(name=>new Option(name,name)));
+  if (session.role==='admin') {
+    startOvino();
+    document.getElementById('ovinoApp').hidden = false;
+  } else {
+    const orders = document.getElementById('orders');
+    document.getElementById('representativeOrders').append(orders);
+    document.getElementById('ovinoApp').remove();
+    orders.hidden = false;
+    document.getElementById('representativeApp').hidden = false;
+    void loadOrders();
+  }
 }
 
 async function endAdminSession() {
@@ -3167,7 +3238,9 @@ async function endAdminSession() {
   activeSession = undefined;
   clearTimeout(expirationTimer);
   clearAdminSession();
-  document.getElementById('ovinoApp').hidden = true;
+  const adminApp = document.getElementById('ovinoApp');
+  if (adminApp) adminApp.hidden = true;
+  document.getElementById('representativeApp').hidden = true;
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   loginStatus.textContent = 'Encerrando a sessão…';
   loginScreen.hidden = false;
@@ -3192,8 +3265,9 @@ loginForm.addEventListener('submit',async event=>{
     }
     const result = await response.json();
     const session = {token:result.access_token,expiresAt:Date.now()+result.expires_in*1000};
-    if (!session.token || !Number.isFinite(session.expiresAt) || !(await verifyAdministrator(session))) {
-      loginStatus.textContent = 'A conta precisa de acesso de administrador para entrar.';
+    if (session.token && Number.isFinite(session.expiresAt)) session.role = await verifyAccountRole(session);
+    if (!session.role) {
+      loginStatus.textContent = 'A conta precisa de acesso de administrador ou representante para entrar.';
       return;
     }
     enterApplication(session);
@@ -3209,7 +3283,7 @@ document.getElementById('adminLogout').addEventListener('click',endAdminSession)
 document.addEventListener('visibilitychange',async ()=>{
   if (document.hidden || !activeSession) return;
   try {
-    if (Date.now()>=activeSession.expiresAt || !(await verifyAdministrator(activeSession))) await endAdminSession();
+    if (Date.now()>=activeSession.expiresAt || (await verifyAccountRole(activeSession))!==activeSession?.role) await endAdminSession();
   } catch {
     // The local session still expires normally if the network is temporarily unavailable.
   }
@@ -3218,7 +3292,7 @@ document.addEventListener('visibilitychange',async ()=>{
 async function restoreAdminSession() {
   if (!authConfig.url || !authConfig.publishableKey) {
     loginSubmit.disabled = true;
-    loginStatus.textContent = 'A autenticação de administrador ainda está em configuração.';
+    loginStatus.textContent = 'A autenticação ainda está em configuração.';
     return;
   }
   let session;
@@ -3230,7 +3304,8 @@ async function restoreAdminSession() {
   }
   loginStatus.textContent = 'Verificando a sessão…';
   try {
-    if (await verifyAdministrator(session)) {
+    session.role = await verifyAccountRole(session);
+    if (session.role) {
       enterApplication(session);
       return;
     }
@@ -3242,6 +3317,245 @@ async function restoreAdminSession() {
     loginSubmit.disabled = false;
   }
 }
+const orderElement = id => document.getElementById(id);
+const orderForm = orderElement('salesOrderForm');
+const orderItems = orderElement('salesOrderItems');
+const orderDialog = orderElement('salesOrderDialog');
+const detailDialog = orderElement('orderDetailDialog');
+const orderMoney = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const orderQty = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+const orderDate = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Cuiaba'});
+const orderEsc = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const orderDay = value => value ? value.split('-').reverse().join('/') : '—';
+const orderNumber = (order,prefix='PV') => prefix+'-'+String(order.number).padStart(5,'0');
+const orderLineCents = (qty,price) => Math.round(Math.round(qty*1000)*Math.round(price*100)/1000);
+const orderPageSize = 30;
+let loadedOrders = [];
+let ordersLoadId = 0;
+let ordersLoading = false;
+let selectedOrder;
+let pendingOrderId;
+let savingOrder = false;
+
+async function orderRequest(query,{method='GET',body}={}) {
+  const response = await fetch(authConfig.url+'/rest/v1/ovino_sales_orders?'+new URLSearchParams(query),{
+    method,cache:'no-store',signal:AbortSignal.timeout(12000),
+    headers:{apikey:authConfig.publishableKey,Authorization:'Bearer '+activeSession.token,
+      'Content-Type':'application/json',Prefer:'return=representation'},
+    body:body ? JSON.stringify(body) : undefined
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(()=>({}));
+    if (response.status===401) {
+      void endAdminSession();
+      throw new Error('Entre novamente para continuar.');
+    }
+    if (error.code==='23505' && method==='POST') {
+      const existing = await orderRequest({id:'eq.'+body.id});
+      if (existing.length===1) return existing;
+    }
+    throw new Error(error.code==='22023' ? error.message : 'Não foi possível concluir a operação. Tente novamente.');
+  }
+  return response.json();
+}
+
+function renderOrders() {
+  const list = orderElement('ordersList');
+  list.innerHTML = loadedOrders.map(order=>'<tr><td><strong>'+orderNumber(order)+
+    '</strong><small>'+orderDate.format(new Date(order.created_at))+'</small></td><td><strong>'+
+    orderEsc(order.buyer)+'</strong>'+(activeSession.role==='admin' ? '<small>Registrado por '+orderEsc(order.representative)+'</small>' : '')+
+    '</td><td>'+orderDay(order.delivery)+'</td><td class="num"><strong>'+orderMoney.format(order.total)+
+    '</strong></td><td><span class="badge '+(order.issued_at?'ok':'')+'">'+
+    (order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td><div class="order-actions"><button type="button" data-order-view="'+order.id+
+    '">Ver pedido</button>'+(activeSession.role==='admin' && order.issued_at ?
+    '<button type="button" data-order-note="'+order.id+'">Ver nota de venda</button>' : '')+'</div></td></tr>').join('');
+}
+
+async function loadOrders(append=false) {
+  if (!activeSession || (append && (ordersLoading || loadedOrders.length===0))) return;
+  const requestId = ++ordersLoadId;
+  const status = orderElement('ordersStatus');
+  const more = orderElement('ordersMore');
+  ordersLoading = true;
+  more.disabled = true;
+  status.textContent = 'Carregando pedidos…';
+  try {
+    const query = {order:'number.desc',limit:orderPageSize+1};
+    if (append) query.number = 'lt.'+loadedOrders.at(-1).number;
+    const results = await orderRequest(query);
+    if (requestId!==ordersLoadId || !activeSession) return;
+    loadedOrders = [...(append?loadedOrders:[]),...results.slice(0,orderPageSize)];
+    renderOrders();
+    orderElement('ordersMoreBar').hidden = results.length<=orderPageSize;
+    status.textContent = loadedOrders.length ? '' : 'Nenhum pedido de venda registrado.';
+  } catch (error) {
+    if (requestId===ordersLoadId) status.textContent = error.message;
+  } finally {
+    if (requestId===ordersLoadId) {
+      ordersLoading = false;
+      more.disabled = false;
+    }
+  }
+}
+
+function addOrderItem() {
+  if (orderItems.rows.length>=50) return;
+  const row = orderItems.insertRow();
+  row.innerHTML = '<td><input name="product" aria-label="Descrição do produto" required maxlength="160" list="orderProducts"></td>'+
+    '<td><select name="unit" aria-label="Unidade"><option value="kg">kg</option><option value="un">un</option><option value="cx">cx</option></select></td>'+
+    '<td><input name="qty" aria-label="Quantidade" type="number" min="0.001" max="999999" step="0.001" required></td>'+
+    '<td><input name="price" aria-label="Preço unitário" type="number" min="0.01" max="999999" step="0.01" required></td>'+
+    '<td class="num"><output>'+orderMoney.format(0)+'</output></td><td><button type="button" data-remove-order-item aria-label="Remover produto">×</button></td>';
+  updateOrderTotal();
+  return row.querySelector('input');
+}
+
+function updateOrderTotal() {
+  let total = 0;
+  for (const row of orderItems.rows) {
+    const qty = row.querySelector('[name=qty]');
+    const unit = row.querySelector('[name=unit]').value;
+    const price = row.querySelector('[name=price]');
+    qty.min = qty.step = unit==='kg'?'0.001':'1';
+    const subtotal = orderLineCents(Number(qty.value),Number(price.value));
+    row.querySelector('output').value = orderMoney.format(subtotal/100);
+    row.querySelector('button').disabled = orderItems.rows.length<=1;
+    total += subtotal;
+  }
+  orderElement('addSalesOrderItem').disabled = orderItems.rows.length>=50;
+  orderElement('salesOrderTotal').value = orderMoney.format(total/100);
+}
+
+function disableOrderForm(disabled) {
+  for (const control of orderForm.elements) control.disabled = disabled;
+  orderElement('closeSalesOrder').disabled = disabled;
+  if (!disabled) updateOrderTotal();
+}
+
+async function saveSalesOrder(event) {
+  event.preventDefault();
+  if (savingOrder) return;
+  const message = orderElement('salesOrderError');
+  const values = new FormData(orderForm);
+  const body = Object.fromEntries(['buyer','document','contact','address','payment','delivery','notes'].map(name=>[name,values.get(name).trim()]));
+  body.id = pendingOrderId;
+  body.document = body.document.replace(/\D/g,'');
+  body.delivery ||= null;
+  body.items = Array.from(orderItems.rows,row=>({
+    product:row.querySelector('[name=product]').value.trim(),unit:row.querySelector('[name=unit]').value,
+    qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber
+  }));
+  if (!body.buyer || !body.payment || body.items.some(item=>!item.product) ||
+    (values.get('document').trim() && !/^([0-9]{11}|[0-9]{14})$/.test(body.document))) {
+    message.textContent = 'Confira o comprador, o CPF ou CNPJ, a condição de pagamento e os produtos.';
+    return;
+  }
+  savingOrder = true;
+  disableOrderForm(true);
+  message.textContent = '';
+  try {
+    const [order] = await orderRequest({}, {method:'POST',body});
+    orderDialog.close();
+    showOrderDetail(order,'order');
+    void loadOrders();
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    savingOrder = false;
+    disableOrderForm(false);
+  }
+}
+
+function showOrderDetail(order,documentType) {
+  selectedOrder = order;
+  const note = documentType==='note';
+  orderElement('orderDetailTitle').textContent = note ? 'Nota de venda '+orderNumber(order,'NV') : 'Pedido de venda '+orderNumber(order);
+  orderElement('orderDetailError').textContent = '';
+  const facts = [
+    ['Pedido',orderNumber(order)],['Data do pedido',orderDate.format(new Date(order.created_at))],
+    ['Comprador',order.buyer],['CPF ou CNPJ',order.document],['Contato',order.contact],
+    ['Entrega prevista',orderDay(order.delivery)],['Endereço de entrega',order.address],
+    ['Forma e condição de pagamento',order.payment]
+  ];
+  if (note) facts.splice(2,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
+  orderElement('orderDetail').innerHTML = '<dl class="order-facts">'+facts.map(([label,value])=>
+    '<div><dt>'+label+'</dt><dd>'+orderEsc(value||'—')+'</dd></div>').join('')+'</dl>'+
+    '<div class="tablewrap order-detail-table"><table class="order-table"><thead><tr><th>Produto / descrição</th><th>Unidade</th>'+
+    '<th class="num">Quantidade</th><th class="num">Preço unitário</th><th class="num">Subtotal</th></tr></thead><tbody>'+
+    order.items.map(item=>'<tr><td>'+orderEsc(item.product)+'</td><td>'+orderEsc(item.unit)+'</td><td class="num">'+orderQty.format(item.qty)+
+      '</td><td class="num">'+orderMoney.format(item.price)+'</td><td class="num">'+orderMoney.format(orderLineCents(item.qty,item.price)/100)+'</td></tr>').join('')+
+    '</tbody><tfoot><tr><th colspan="4">Total</th><th class="num">'+orderMoney.format(order.total)+'</th></tr></tfoot></table></div>'+
+    (order.notes?'<h3>Observações</h3><p class="order-notes">'+orderEsc(order.notes)+'</p>':'')+
+    (note?'<p>Documento comercial sem valor fiscal.</p>':'');
+  orderElement('issueSalesNote').hidden = activeSession.role!=='admin' || note || Boolean(order.issued_at);
+  if (!detailDialog.open) detailDialog.showModal();
+}
+
+orderElement('issueSalesNote').addEventListener('click',async event=>{
+  const button = event.currentTarget;
+  if (activeSession.role!=='admin' || !selectedOrder || selectedOrder.issued_at) return;
+  const id = selectedOrder.id;
+  button.disabled = true;
+  try {
+    let [order] = await orderRequest({id:'eq.'+id,issued_at:'is.null'},{method:'PATCH',body:{issued_at:new Date().toISOString()}});
+    if (!order) [order] = await orderRequest({id:'eq.'+id});
+    if (!order?.issued_at) throw new Error('Não foi possível gerar a nota de venda.');
+    if (detailDialog.open && selectedOrder.id===id) showOrderDetail(order,'note');
+    void loadOrders();
+  } catch (error) {
+    if (detailDialog.open && selectedOrder.id===id) orderElement('orderDetailError').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+orderElement('printOrder').addEventListener('click',()=>{
+  if (!activeSession || !selectedOrder) return;
+  const page = window.open('','_blank','popup');
+  if (!page) {
+    orderElement('orderDetailError').textContent = 'Permita a abertura da janela para imprimir.';
+    return;
+  }
+  page.opener = null;
+  const title = orderEsc(orderElement('orderDetailTitle').textContent);
+  page.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>'+title+'</title><style>'+
+    '@page{size:A4;margin:14mm}body{font:13px system-ui;color:#172723}h1{font-size:23px;margin:6px 0 16px}.order-facts{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}dt{font-weight:bold}dd{margin:0;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin:16px 0}td,th{border:1px solid #bfcac2;padding:6px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}.num{text-align:right}.order-notes{white-space:pre-wrap;overflow-wrap:anywhere}'+
+    '</style><strong>Frigorífico Ovino</strong><h1>'+title+'</h1>'+orderElement('orderDetail').innerHTML+'</html>');
+  page.document.close();
+  page.focus();
+  page.print();
+});
+
+orderElement('ordersList').addEventListener('click',event=>{
+  const button = event.target.closest('[data-order-view],[data-order-note]');
+  if (!button) return;
+  const order = loadedOrders.find(item=>item.id===(button.dataset.orderNote || button.dataset.orderView));
+  if (order) showOrderDetail(order,button.dataset.orderNote ? 'note' : 'order');
+});
+orderElement('newSalesOrder').addEventListener('click',()=>{
+  orderForm.reset();
+  orderItems.replaceChildren();
+  orderElement('salesOrderError').textContent = '';
+  pendingOrderId = crypto.randomUUID();
+  addOrderItem();
+  orderDialog.showModal();
+});
+orderElement('refreshOrders').addEventListener('click',()=>loadOrders());
+orderElement('ordersMore').addEventListener('click',()=>loadOrders(true));
+orderElement('addSalesOrderItem').addEventListener('click',()=>addOrderItem()?.focus());
+orderItems.addEventListener('input',updateOrderTotal);
+orderItems.addEventListener('click',event=>{
+  const remove = event.target.closest('[data-remove-order-item]');
+  if (!remove || orderItems.rows.length<=1) return;
+  remove.closest('tr').remove();
+  updateOrderTotal();
+});
+orderForm.addEventListener('submit',saveSalesOrder);
+orderDialog.addEventListener('cancel',event=>{if (savingOrder) event.preventDefault();});
+for (const id of ['cancelSalesOrder','closeSalesOrder']) orderElement(id).addEventListener('click',()=>orderDialog.close());
+orderElement('closeOrderDetail').addEventListener('click',()=>detailDialog.close());
+orderElement('representativeLogout').addEventListener('click',endAdminSession);
+
 restoreAdminSession();
 })();
 </script>
