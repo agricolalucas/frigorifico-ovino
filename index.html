@@ -320,6 +320,16 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .buyer-options small{color:var(--muted);white-space:nowrap}
 #buyerSearchStatus{display:block;font-size:12px;color:var(--muted);margin-top:3px}
 #buyerSearchStatus:empty,#buyerFormError:empty{display:none}
+.order-entry{min-width:730px}
+.order-entry th:first-child{width:85px}
+.order-entry th:nth-child(2){width:36%}
+.order-entry [name=code],.order-entry [name=unit]{min-width:48px}
+.order-entry .product-pick .buyer-options{position:static;margin-top:4px;max-height:150px}
+.order-entry .product-pick .buyer-options [role=option]{display:block}
+.order-entry .product-pick .buyer-options small{margin-left:8px}
+.order-entry td{vertical-align:top}
+#productCatalogError:empty{display:none}
+#productCodeHelp{font-weight:400;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -386,6 +396,12 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <section class="registrySection"><div class="panelhead"><h2>Clientes</h2></div>
 <div class="filter"><input type="search" id="customerQuery" aria-label="Buscar clientes" placeholder="Buscar cliente por nome, documento ou telefone"></div>
 <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="customerRows"></tbody></table></div></section>
+<section class="registrySection" aria-labelledby="productsTitle">
+<div class="panelhead order-toolbar"><h2 id="productsTitle">Produtos</h2><button type="button" id="newCatalogProduct" class="primary">+ Novo produto</button></div>
+<div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
+<p id="productCatalogStatus" class="order-message" role="status"></p>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th>Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
+</section>
 </section>
 <section id="sales" hidden>
 <div class="salesTotals" id="salesTotals" aria-label="Resumo financeiro das vendas" role="group"></div>
@@ -444,32 +460,30 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="buyer-options" id="buyerChoices" role="listbox" aria-label="Compradores cadastrados" hidden></div>
 <span id="buyerSearchStatus" role="status"></span>
 </div>
-<label class="field">CPF ou CNPJ<input name="document" readonly></label>
 <label class="field">Contato do comprador<input name="contact" readonly></label>
 <label class="field">Data prevista de entrega<input name="delivery" type="date"></label>
 <label class="field order-full">Endereço de entrega<input name="address" maxlength="350" placeholder="Rua, número, bairro, cidade, UF e CEP"></label>
 <label class="field order-full">Forma e condição de pagamento<input name="payment" required maxlength="160" placeholder="Ex. Pix à vista ou boleto em 30 dias"></label>
 </div></fieldset>
 <fieldset><legend>Produtos</legend>
-<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Produto / descrição</th><th>Unidade</th><th>Quantidade</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
-<div class="order-toolbar order-total"><button type="button" id="addSalesOrderItem">+ Adicionar produto</button><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
+<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th>Quantidade</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
+<div class="order-toolbar order-total"><button type="button" id="addSalesOrderItem">+ Adicionar item</button><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
 </fieldset>
 <label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
 <p class="error" id="salesOrderError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelSalesOrder">Cancelar</button><button class="primary" id="saveSalesOrder" type="submit">Emitir pedido</button></div>
 </form>
 </dialog>
-<dialog class="wide" id="buyerDialog" aria-labelledby="buyerDialogTitle">
-<div class="dialoghead"><h2 id="buyerDialogTitle">Novo cadastro de cliente</h2><button type="button" id="closeBuyerDialog" aria-label="Fechar cadastro">✕</button></div>
-<form id="buyerForm">
+<dialog class="wide" id="productCatalogDialog" aria-labelledby="productCatalogTitle">
+<div class="dialoghead"><h2 id="productCatalogTitle">Novo produto</h2><button type="button" id="closeProductCatalog" aria-label="Fechar cadastro do produto">✕</button></div>
+<form id="productCatalogForm">
 <div class="order-fields">
-<label class="field">Nome ou razão social<input name="name" maxlength="160" required></label>
-<label class="field">CPF ou CNPJ<input name="document" maxlength="18" inputmode="numeric"></label>
-<label class="field">Telefone<input name="phone" type="tel" maxlength="45"></label>
-<label class="field">E-mail<input name="email" type="email" maxlength="110"></label>
+<label class="field">Código do produto<input name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="Ex. 00101" required aria-describedby="productCodeHelp"><small id="productCodeHelp">Informe os cinco dígitos, incluindo os zeros à esquerda.</small></label>
+<label class="field">Unidade<select name="unit" required><option value="kg">kg</option><option value="un">un</option><option value="cx">cx</option></select></label>
+<label class="field order-full">Descrição do produto<input name="name" maxlength="160" required></label>
 </div>
-<p class="error" id="buyerFormError" role="alert"></p>
-<div class="formfooter"><button type="button" id="cancelBuyer">Cancelar</button><button type="submit" class="primary">Salvar e usar no pedido</button></div>
+<p class="error" id="productCatalogError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelProductCatalog">Cancelar</button><button type="submit" class="primary" id="saveProductCatalog">Salvar produto</button></div>
 </form>
 </dialog>
 <dialog id="orderDetailDialog" class="wide" aria-labelledby="orderDetailTitle">
@@ -477,7 +491,6 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div id="orderDetail"></div><p class="error" id="orderDetailError" role="alert"></p>
 <div class="formfooter"><button type="button" id="printOrder">Imprimir / salvar PDF</button><button class="primary" type="button" id="issueSalesNote" hidden>Gerar nota de venda</button></div>
 </dialog>
-<datalist id="orderProducts"></datalist>
 <dialog id="dialog" aria-labelledby="formTitle"><div class="dialoghead"><h2 id="formTitle"></h2><button type="button" id="closeDialog" aria-label="Fechar">✕</button></div><form id="form"><div id="formContent"></div><p id="error" class="error" role="alert"></p><div class="formfooter"><button type="button" id="cancel">Cancelar</button><button type="submit" class="primary">Salvar movimento</button></div></form></dialog>
 <dialog id="supplierDialog" class="wide" aria-labelledby="supplierTitle"><div class="dialoghead"><h2 id="supplierTitle">Novo cadastro</h2><button type="button" id="closeSupplier" aria-label="Fechar cadastro">✕</button></div>
 <form id="supplierForm" autocomplete="off">
@@ -570,6 +583,49 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 const cutCatalog = ['Carré francês','Carré short','Costela em tiras','Paleta','Pernil','Picanha','T-bone','Pescoço'];
 let refreshAdminBuyers;
 let pendingAdminBuyerSync;
+function validCnpj(value) {
+  if (!/^[A-Z0-9]{12}\d{2}$/.test(value) || /^(\d)\1+$/.test(value)) return false;
+  for (const length of [12,13]) {
+    let weight = length-7;
+    const sum = [...value.slice(0,length)].reduce((total,digit)=>{
+      const result = total+(digit.charCodeAt(0)-48)*weight;
+      weight = weight===2?9:weight-1;
+      return result;
+    },0);
+    if (Number(value[length])!==(sum%11<2?0:11-sum%11)) return false;
+  }
+  return true;
+}
+function addressLine(a) {
+  const city = [a.city,a.uf].filter(Boolean).join('/');
+  return [a.street,a.number,a.extra,a.district,city,a.zip].filter(Boolean).join(', ');
+}
+const normalizeDocument = value => value.toUpperCase().replace(/[.\/\s-]/g,'');
+const supplierFields = [
+  ['name','Nome ou razão social','required'],['tradeName','Nome fantasia'],
+  ['stateRegistration','Inscrição estadual'],['status','Situação cadastral do CNPJ'],
+  ['street','Logradouro'],['number','Número'],['extra','Complemento'],['district','Bairro'],
+  ['city','Município'],['uf','UF'],['zip','CEP'],['phone','Telefone'],['email','E-mail'],
+  ['address','Endereço completo']
+];
+function validCpf(value) {
+  if (!/^\d{11}$/.test(value) || /^(\d)\1+$/.test(value)) return false;
+  return [9,10].every(length=>{
+    const sum = [...value.slice(0,length)].reduce((total,digit,index)=>total+Number(digit)*(length+1-index),0);
+    return Number(value[length])===(sum*10%11)%10;
+  });
+}
+async function getCompany(cnpj) {
+  const response = await fetch('https://brasilapi.com.br/api/cnpj/v1/'+cnpj,{signal:AbortSignal.timeout(8000)});
+  if (response.status===404) return null;
+  if (!response.ok) throw new Error('Consulta cadastral indisponível.');
+  const data = await response.json();
+  if (!data.razao_social) throw new Error('Resposta cadastral incompleta.');
+  const item = {name:data.razao_social,tradeName:data.nome_fantasia,status:data.descricao_situacao_cadastral,
+    street:data.logradouro,number:data.numero,extra:data.complemento,district:data.bairro,city:data.municipio,uf:data.uf,zip:data.cep,
+    phone:data.ddd_telefone_1,email:data.email};
+  return {...item,address:addressLine(item)};
+}
 function startOvino() {
 const $ = id => document.getElementById(id);
 const formatKg = grams => (grams / 1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3}) + ' kg';
@@ -1170,40 +1226,8 @@ function useKey(reportInvalid=true) {
   }
   purchaseStatus('Número e série preenchidos pela chave. Importe o XML para trazer os itens e valores.');
 }
-function validCnpj(value) {
-  if (!/^[A-Z0-9]{12}\d{2}$/.test(value) || /^(\d)\1+$/.test(value)) return false;
-  for (const length of [12,13]) {
-    let weight = length-7;
-    const sum = [...value.slice(0,length)].reduce((total,digit)=>{
-      const result = total+(digit.charCodeAt(0)-48)*weight;
-      weight = weight===2?9:weight-1;
-      return result;
-    },0);
-    if (Number(value[length])!==(sum%11<2?0:11-sum%11)) return false;
-  }
-  return true;
-}
-function addressLine(a) {
-  const city = [a.city,a.uf].filter(Boolean).join('/');
-  return [a.street,a.number,a.extra,a.district,city,a.zip].filter(Boolean).join(', ');
-}
-const normalizeDocument = value => value.toUpperCase().replace(/[.\/\s-]/g,'');
-const supplierFields = [
-  ['name','Nome ou razão social','required'],['tradeName','Nome fantasia'],
-  ['stateRegistration','Inscrição estadual'],['status','Situação cadastral do CNPJ'],
-  ['street','Logradouro'],['number','Número'],['extra','Complemento'],['district','Bairro'],
-  ['city','Município'],['uf','UF'],['zip','CEP'],['phone','Telefone'],['email','E-mail'],
-  ['address','Endereço completo']
-];
 let supplierContext = null;
 let supplierLookupId = 0;
-function validCpf(value) {
-  if (!/^\d{11}$/.test(value) || /^(\d)\1+$/.test(value)) return false;
-  return [9,10].every(length=>{
-    const sum = [...value.slice(0,length)].reduce((total,digit,index)=>total+Number(digit)*(length+1-index),0);
-    return Number(value[length])===(sum*10%11)%10;
-  });
-}
 function findRegistered(value) {
   const doc = normalizeDocument(value);
   return state.suppliers.find(item=>item.doc===doc);
@@ -1239,17 +1263,6 @@ function renderSuppliers() {
     return '<tr><td><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.tradeName || '')+'</small></td><td>'+escapeHtml(item.doc)+'</td><td>'+escapeHtml(item.stateRegistration || '—')+'</td><td>'+escapeHtml(location || '—')+'</td><td>'+escapeHtml(item.farms.join(' · ') || '—')+'</td><td><button type="button" class="redirect" data-supplier="'+escapeHtml(item.doc)+'">Editar</button></td></tr>';
   }).join('') || '<tr><td colspan="6" class="emptyrow">'+(query?'Nenhum fornecedor encontrado.':'Nenhum fornecedor cadastrado.')+'</td></tr>';
 }
-async function getCompany(cnpj) {
-  const response = await fetch('https://brasilapi.com.br/api/cnpj/v1/'+cnpj,{signal:AbortSignal.timeout(8000)});
-  if (response.status===404) return null;
-  if (!response.ok) throw new Error('Consulta cadastral indisponível.');
-  const data = await response.json();
-  if (!data.razao_social) throw new Error('Resposta cadastral incompleta.');
-  const item = {name:data.razao_social,tradeName:data.nome_fantasia,status:data.descricao_situacao_cadastral,
-    street:data.logradouro,number:data.numero,extra:data.complemento,district:data.bairro,city:data.municipio,uf:data.uf,zip:data.cep,
-    phone:data.ddd_telefone_1,email:data.email};
-  return {...item,address:addressLine(item)};
-}
 function fillSupplierForm(record) {
   const inputs = $('supplierForm').elements;
   for (const [name] of supplierFields) inputs[name].value = record[name] || '';
@@ -1262,7 +1275,7 @@ function updateRegistryRole(requestedRole) {
   const needsCustomer = Boolean(supplierContext.customerId);
   for (const option of select.options) {
     if (!option.value) continue;
-    option.disabled = (needsSupplier && option.value==='customer') || (needsCustomer && option.value==='supplier');
+    option.disabled = (needsSupplier && option.value==='customer') || ((needsCustomer || supplierContext.fromOrder) && option.value==='supplier');
   }
   if (requestedRole!==undefined) select.value = requestedRole;
   if (select.selectedOptions[0]?.disabled) select.value = 'both';
@@ -1295,18 +1308,18 @@ function loadRegistryDocument(doc) {
     return true;
   }
   const current = registeredCustomers().find(item=>item.id===supplierContext.customerId);
-  populateRegistry(supplier,customer || current,$('supplierForm').elements.registryRole.value);
+  populateRegistry(supplier,customer || current,supplierContext.fromOrder && supplier?'both':$('supplierForm').elements.registryRole.value);
   $('lookupSupplier').disabled = /^\d{11}$/.test(doc);
   supplierStatus('Cadastro encontrado. Confira os dados antes de salvar.');
   return true;
 }
-function openRegistryDialog({doc='',customerId='',fromPurchase=false,fromSale=false,fromExpense=false}={}) {
+function openRegistryDialog({doc='',customerId='',fromPurchase=false,fromSale=false,fromExpense=false,fromOrder=false,buyerName=''}={}) {
   supplierLookupId++;
   const form = $('supplierForm');
   const inputs = form.elements;
   const customer = customerId?registeredCustomers().find(item=>item.id===customerId):customerByDocument(doc);
   const supplier = findRegistered(doc || customer?.doc || '');
-  supplierContext = {fromPurchase,fromSale,fromExpense,supplierDoc:'',customerId:''};
+  supplierContext = {fromPurchase,fromSale,fromExpense,fromOrder,supplierDoc:'',customerId:''};
   form.reset();
   $('supplierStatus').textContent = '';
   $('supplierStatus').classList.remove('error');
@@ -1316,13 +1329,15 @@ function openRegistryDialog({doc='',customerId='',fromPurchase=false,fromSale=fa
     populateRegistry(supplier,customer);
   } else {
     $('supplierTitle').textContent = 'Novo cadastro';
-    updateRegistryRole(fromPurchase || fromExpense?'supplier':fromSale?'customer':'');
+    updateRegistryRole(fromPurchase || fromExpense?'supplier':fromSale || fromOrder?'customer':'');
+    if (fromOrder) inputs.name.value = buyerName;
   }
   $('lookupSupplier').disabled = /^\d{11}$/.test(normalizeDocument(inputs.doc.value));
   $('usePurchaseIssuer').hidden = !(fromPurchase && purchaseImport);
-  $('saveSupplier').textContent = fromPurchase?'Salvar e usar na compra':fromSale?'Salvar e usar na venda':fromExpense?'Salvar e usar na despesa':'Salvar cadastro';
+  $('saveAnotherSupplier').hidden = fromOrder;
+  $('saveSupplier').textContent = fromOrder?'Salvar e usar no pedido':fromPurchase?'Salvar e usar na compra':fromSale?'Salvar e usar na venda':fromExpense?'Salvar e usar na despesa':'Salvar cadastro';
   $('supplierDialog').showModal();
-  if (supplier || customer) inputs.name.focus();
+  if (supplier || customer || fromOrder) inputs.name.focus();
   else if (inputs.registryRole.value) inputs.doc.focus();
   else inputs.registryRole.focus();
 }
@@ -1619,7 +1634,7 @@ async function saveRegistryRecord(event) {
   const includesCustomer = role==='customer' || role==='both';
   if (!includesSupplier && !includesCustomer) return supplierStatus('Selecione o tipo de cadastro.',true);
   if (((supplierContext.fromPurchase || supplierContext.supplierDoc) && !includesSupplier) ||
-      (supplierContext.customerId && !includesCustomer)) return supplierStatus('Selecione um tipo compatível com este cadastro.',true);
+      ((supplierContext.customerId || supplierContext.fromOrder) && !includesCustomer)) return supplierStatus('Selecione um tipo compatível com este cadastro.',true);
   if ((includesSupplier && !doc) || (doc && !validCnpj(doc) && !validCpf(doc))) {
     return supplierStatus('Informe um CPF ou CNPJ válido.',true);
   }
@@ -1675,7 +1690,9 @@ async function saveRegistryRecord(event) {
   }
   persistState(next);
   $('supplierDialog').close();
-  if (supplierContext.fromPurchase && $('dialog').open) {
+  if (supplierContext.fromOrder && directoryBuyer && orderDialog.open) {
+    useRegisteredOrderBuyer(directoryBuyer);
+  } else if (supplierContext.fromPurchase && $('dialog').open) {
     updateSupplierSelector();
     const applied = applySupplierToPurchase(record);
     purchaseStatus(storageWarning || (applied?'Cadastro vinculado à compra.':'Cadastro salvo. O emitente do XML permanece vinculado à nota.'));
@@ -2993,6 +3010,7 @@ function showView(view) {
   }[view];
   if (view==='sales') renderStockSales();
   if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
+  if (view==='cadastros') void refreshProductCatalog().catch(()=>{});
   if (view==='orders') void loadOrders();
   if (view==='expenses') renderExpenses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
@@ -3227,6 +3245,7 @@ $('salesQuery').addEventListener('input',renderStockSales);
 $('salesStatus').addEventListener('change',renderStockSales);
 $('notice').textContent = storageWarning;
 render();
+openBuyerRegistryFromOrder = name=>openRegistryDialog({fromOrder:true,buyerName:name});
 let buyerSync;
 pendingAdminBuyerSync = () => buyerSync;
 refreshAdminBuyers = function refreshBuyers() {
@@ -3254,7 +3273,7 @@ refreshAdminBuyers = function refreshBuyers() {
     const merged = new Map(local.map(item=>[item.id,item]));
     for (const buyer of directory) {
       const existing = byId.get(buyer.id) || byIdentity.get(buyerIdentity(buyer));
-      const customer = {...existing,id:existing?.id || 'CLI-'+buyer.id,buyerDirectoryId:buyer.id,
+      const customer = {...existing,...safeBuyerDetails(buyer.details),id:existing?.id || 'CLI-'+buyer.id,buyerDirectoryId:buyer.id,
         name:buyer.name,doc:buyer.document,phone:buyer.phone,email:buyer.email};
       merged.set(customer.id,customer);
     }
@@ -3313,7 +3332,6 @@ function enterApplication(session) {
   expirationTimer = setTimeout(endAdminSession,Math.max(0,session.expiresAt-Date.now()));
   loginForm.reset();
   loginScreen.hidden = true;
-  document.getElementById('orderProducts').replaceChildren(...['Carcaça ovina',...cutCatalog].map(name=>new Option(name,name)));
   if (session.role==='admin') {
     startOvino();
     document.getElementById('ovinoApp').hidden = false;
@@ -3322,6 +3340,7 @@ function enterApplication(session) {
     document.getElementById('representativeOrders').append(orders);
     document.getElementById('ovinoApp').remove();
     orders.hidden = false;
+    initRepresentativeRegistry();
     document.getElementById('representativeApp').hidden = false;
     void loadOrders();
   }
@@ -3449,6 +3468,7 @@ async function orderRequest(query,{method='GET',body,resource='ovino_sales_order
       const existing = await orderRequest({id:'eq.'+body.id});
       if (existing.length===1) return existing;
     }
+    if (resource==='ovino_products' && error.code==='23505') throw new Error('O código ou a descrição já está no cadastro de produtos.');
     if (resource==='ovino_buyers' && error.code==='23505') throw new Error('Este documento já consta em outro cadastro.');
     throw new Error(error.code==='22023' ? error.message : 'Não foi possível concluir a operação. Tente novamente.');
   }
@@ -3497,13 +3517,15 @@ async function loadOrders(append=false) {
 function addOrderItem() {
   if (orderItems.rows.length>=50) return;
   const row = orderItems.insertRow();
-  row.innerHTML = '<td><input name="product" aria-label="Descrição do produto" required maxlength="160" list="orderProducts"></td>'+
-    '<td><select name="unit" aria-label="Unidade"><option value="kg">kg</option><option value="un">un</option><option value="cx">cx</option></select></td>'+
+  row.innerHTML = '<td><input name="code" aria-label="Código do produto" readonly></td>'+
+    '<td><div class="product-pick"><input name="product" aria-label="Buscar produto por código ou descrição" required maxlength="160" autocomplete="off" placeholder="Código ou descrição" role="combobox" aria-autocomplete="list" aria-expanded="false">'+
+    '<div class="buyer-options" role="listbox" aria-label="Produtos cadastrados" hidden></div></div></td>'+
+    '<td><input name="unit" aria-label="Unidade" readonly></td>'+
     '<td><input name="qty" aria-label="Quantidade" type="number" min="0.001" max="999999" step="0.001" required></td>'+
     '<td><input name="price" aria-label="Preço unitário" type="number" min="0.01" max="999999" step="0.01" required></td>'+
     '<td class="num"><output>'+orderMoney.format(0)+'</output></td><td><button type="button" data-remove-order-item aria-label="Remover produto">×</button></td>';
   updateOrderTotal();
-  return row.querySelector('input');
+  return orderProductPicker(row);
 }
 
 function updateOrderTotal() {
@@ -3543,14 +3565,19 @@ async function saveSalesOrder(event) {
   }
   body.buyer_id = selectedBuyer.id;
   body.delivery ||= null;
-  body.items = Array.from(orderItems.rows,row=>({
-    product:row.querySelector('[name=product]').value.trim(),unit:row.querySelector('[name=unit]').value,
-    qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber
-  }));
-  if (!body.payment || body.items.some(item=>!item.product)) {
-    message.textContent = 'Confira a condição de pagamento e os produtos.';
+  const unselected = Array.from(orderItems.rows).find(row=>!selectionForOrderRow.has(row));
+  if (unselected || !body.payment) {
+    message.textContent = unselected?'Selecione um produto cadastrado em cada item do pedido.':'Confira a condição de pagamento.';
+    if (unselected) {
+      unselected.querySelector('[name=product]').focus();
+      void productLookup.get(unselected).show();
+    }
     return;
   }
+  body.items = Array.from(orderItems.rows,row=>({
+    product_id:selectionForOrderRow.get(row).id,
+    qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber
+  }));
   savingOrder = true;
   disableOrderForm(true);
   message.textContent = '';
@@ -3581,11 +3608,11 @@ function showOrderDetail(order,documentType) {
   if (note) facts.splice(2,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
   orderElement('orderDetail').innerHTML = '<dl class="order-facts">'+facts.map(([label,value])=>
     '<div><dt>'+label+'</dt><dd>'+orderEsc(value||'—')+'</dd></div>').join('')+'</dl>'+
-    '<div class="tablewrap order-detail-table"><table class="order-table"><thead><tr><th>Produto / descrição</th><th>Unidade</th>'+
+    '<div class="tablewrap order-detail-table"><table class="order-table"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th>'+
     '<th class="num">Quantidade</th><th class="num">Preço unitário</th><th class="num">Subtotal</th></tr></thead><tbody>'+
-    order.items.map(item=>'<tr><td>'+orderEsc(item.product)+'</td><td>'+orderEsc(item.unit)+'</td><td class="num">'+orderQty.format(item.qty)+
+    order.items.map(item=>'<tr><td>'+orderEsc(item.code || '—')+'</td><td>'+orderEsc(item.product)+'</td><td>'+orderEsc(item.unit)+'</td><td class="num">'+orderQty.format(item.qty)+
       '</td><td class="num">'+orderMoney.format(item.price)+'</td><td class="num">'+orderMoney.format(orderLineCents(item.qty,item.price)/100)+'</td></tr>').join('')+
-    '</tbody><tfoot><tr><th colspan="4">Total</th><th class="num">'+orderMoney.format(order.total)+'</th></tr></tfoot></table></div>'+
+    '</tbody><tfoot><tr><th colspan="5">Total</th><th class="num">'+orderMoney.format(order.total)+'</th></tr></tfoot></table></div>'+
     (order.notes?'<h3>Observações</h3><p class="order-notes">'+orderEsc(order.notes)+'</p>':'')+
     (note?'<p>Documento comercial sem valor fiscal.</p>':'');
   orderElement('issueSalesNote').hidden = activeSession.role!=='admin' || note || Boolean(order.issued_at);
@@ -3641,6 +3668,9 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
   orderItems.replaceChildren();
   orderElement('salesOrderError').textContent = '';
   pendingOrderId = crypto.randomUUID();
+  void refreshProductCatalog().catch(()=>{
+    if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Feche e abra o pedido para tentar novamente.';
+  });
   addOrderItem();
   orderDialog.showModal();
 });
@@ -3663,23 +3693,28 @@ orderElement('representativeLogout').addEventListener('click',endAdminSession);
 const buyerInput = orderForm.elements.buyer;
 const buyerChoices = orderElement('buyerChoices');
 const buyerBox = orderElement('buyerPicker');
-const buyerDialog = orderElement('buyerDialog');
-const buyerForm = orderElement('buyerForm');
-const buyerSelectFields = 'id,name,document,phone,email';
+const buyerSelectFields = 'id,name,document,phone,email,details';
 let selectedBuyer;
 let buyerResults = [];
 let buyerActiveIndex = -1;
 let buyerSearchTimer;
 let buyerSearchVersion = 0;
 
-const buyerDigits = value => String(value || '').replace(/\D/g,'');
 const buyerSearchKey = value => value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
 const cleanBuyerName = value => value.trim().replace(/\s+/g,' ');
 const buyerContact = buyer => [buyer.phone,buyer.email].filter(Boolean).join(' · ');
 
+function safeBuyerDetails(record) {
+  if (!record) return {};
+  return Object.fromEntries(supplierFields.map(([field])=>field)
+    .filter(field=>!['name','phone','email'].includes(field) && typeof record[field]==='string')
+    .map(field=>[field,record[field].slice(0,300)]));
+}
+
 function buyerRecord(record) {
-  const document = buyerDigits(record.document || record.doc);
-  return {name:cleanBuyerName(record.name).slice(0,160),document:/^(\d{11}|\d{14})$/.test(document)?document:'',
+  const document = normalizeDocument(record.document || record.doc || '');
+  return {name:cleanBuyerName(record.name).slice(0,160),document:/^(\d{11}|[A-Z0-9]{12}[0-9]{2})$/.test(document)?document:'',
+    details:safeBuyerDetails(record),
     phone:(record.phone || '').trim().slice(0,45),email:(record.email || '').trim().slice(0,110)};
 }
 const buyerIdentity = record => record.document ? 'doc:'+record.document : 'nome:'+buyerSearchKey(record.name);
@@ -3721,7 +3756,6 @@ function selectOrderBuyer(buyer) {
   selectedBuyer = buyer;
   buyerInput.value = buyer.name;
   buyerInput.setCustomValidity('');
-  orderForm.elements.document.value = buyer.document || '';
   orderForm.elements.contact.value = buyerContact(buyer);
   orderElement('buyerSearchStatus').textContent = '';
   closeBuyerChoices();
@@ -3772,53 +3806,18 @@ function useBuyerChoice(index) {
     selectOrderBuyer(buyer);
     return;
   }
-  buyerForm.reset();
-  buyerForm.elements.name.value = cleanBuyerName(buyerInput.value);
-  orderElement('buyerFormError').textContent = '';
   closeBuyerChoices();
-  buyerDialog.showModal();
-  buyerForm.elements.document.focus();
+  openBuyerRegistryFromOrder(cleanBuyerName(buyerInput.value));
 }
 
-let savingBuyer = false;
-buyerForm.addEventListener('submit',async event=>{
-  event.preventDefault();
-  if (savingBuyer) return;
-  const fields = new FormData(buyerForm);
-  const buyer = Object.fromEntries(fields);
-  const document = buyerDigits(buyer.document);
-  const error = orderElement('buyerFormError');
-  if (!cleanBuyerName(buyer.name) || (buyer.document.trim() && !/^(\d{11}|\d{14})$/.test(document))) {
-    error.textContent = 'Confira o nome e o CPF ou CNPJ do comprador.';
-    return;
-  }
-  savingBuyer = true;
-  const submit = event.submitter;
-  if (submit) submit.disabled = true;
-  error.textContent = '';
-  try {
-    const saved = await saveDirectoryBuyer(buyer);
-    buyerDialog.close();
-    selectOrderBuyer(saved);
-    orderElement('buyerSearchStatus').textContent = '';
-    orderForm.elements.delivery.focus();
-    if (activeSession.role==='admin') void refreshAdminBuyers?.().catch(()=>{});
-  } catch (failure) {
-    error.textContent = failure.message;
-  } finally {
-    savingBuyer = false;
-    if (submit) submit.disabled = false;
-  }
-});
-buyerDialog.addEventListener('cancel',event=>{if (savingBuyer) event.preventDefault();});
-for (const id of ['closeBuyerDialog','cancelBuyer']) orderElement(id).addEventListener('click',()=>{
-  if (!savingBuyer) buyerDialog.close();
-});
+function useRegisteredOrderBuyer(buyer) {
+  selectOrderBuyer(buyer);
+  orderForm.elements.delivery.focus();
+}
 
 buyerInput.addEventListener('input',()=>{
   selectedBuyer = undefined;
   buyerInput.setCustomValidity('');
-  orderForm.elements.document.value = '';
   orderForm.elements.contact.value = '';
   searchOrderBuyers();
 });
@@ -3851,6 +3850,299 @@ buyerInput.addEventListener('keydown',event=>{
   }
 });
 orderDialog.addEventListener('close',closeBuyerChoices);
+
+const sharedRegistry = orderElement('supplierDialog');
+const sharedRegistryForm = orderElement('supplierForm');
+let openBuyerRegistryFromOrder;
+let savingRepresentativeBuyer = false;
+
+function openRepresentativeRegistry(name) {
+  sharedRegistryForm.reset();
+  const fields = sharedRegistryForm.elements;
+  fields.registryRole.value = 'customer';
+  fields.name.value = name;
+  orderElement('lookupSupplier').disabled = false;
+  orderElement('supplierTitle').textContent = 'Novo cadastro';
+  orderElement('saveSupplier').textContent = 'Salvar e usar no pedido';
+  orderElement('saveAnotherSupplier').hidden = true;
+  orderElement('supplierStatus').textContent = '';
+  sharedRegistry.showModal();
+  fields.name.focus();
+}
+
+function initRepresentativeRegistry() {
+  const fields = sharedRegistryForm.elements;
+  for (const option of fields.registryRole.options) option.disabled = option.value!=='customer';
+  orderElement('supplierFields').innerHTML = supplierFields.map(([name,label,type])=>
+    '<label>'+label+'<input name="'+name+'" maxlength="300"'+(type==='required'?' required':'')+'></label>').join('');
+  openBuyerRegistryFromOrder = openRepresentativeRegistry;
+  const status = (message,error=false)=>{
+    const node = orderElement('supplierStatus');
+    node.textContent = message;
+    node.classList.toggle('error',error);
+  };
+  const lookup = orderElement('lookupSupplier');
+  lookup.addEventListener('click',async ()=>{
+    if (savingRepresentativeBuyer) return;
+    const doc = normalizeDocument(fields.doc.value);
+    if (!/^\d{14}$/.test(doc) || !validCnpj(doc)) return status('Informe um CNPJ numérico válido ou preencha o cadastro pelos dados da Receita Federal.',true);
+    lookup.disabled = true;
+    status('Consultando CNPJ…');
+    try {
+      const company = await getCompany(doc);
+      if (!sharedRegistry.open || normalizeDocument(fields.doc.value)!==doc) return;
+      if (!company) return status('CNPJ não encontrado. Confira os dados informados.',true);
+      for (const [name,value] of Object.entries(company)) if (value) fields[name].value = value;
+      status('Dados preenchidos. Confira o cadastro antes de salvar.');
+    } catch {
+      if (sharedRegistry.open) status('Consulta indisponível. Preencha o cadastro com os dados da empresa.',true);
+    } finally {
+      lookup.disabled = false;
+    }
+  });
+  sharedRegistryForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if (savingRepresentativeBuyer) return;
+    const record = Object.fromEntries(supplierFields.map(([name])=>[name,fields[name].value.trim()]));
+    record.doc = normalizeDocument(fields.doc.value);
+    record.name = cleanBuyerName(record.name);
+    if (!record.name || (record.doc && !validCpf(record.doc) && !validCnpj(record.doc))) {
+      status('Confira o nome e o CPF ou CNPJ do cliente.',true);
+      return;
+    }
+    record.uf = record.uf.toUpperCase();
+    record.address ||= addressLine(record);
+    savingRepresentativeBuyer = true;
+    orderElement('saveSupplier').disabled = true;
+    status('Salvando cliente…');
+    try {
+      const buyer = await saveDirectoryBuyer(record);
+      sharedRegistry.close();
+      useRegisteredOrderBuyer(buyer);
+    } catch (error) {
+      status(error.message,true);
+    } finally {
+      savingRepresentativeBuyer = false;
+      orderElement('saveSupplier').disabled = false;
+    }
+  });
+  sharedRegistry.addEventListener('cancel',event=>{if (savingRepresentativeBuyer) event.preventDefault();});
+  for (const id of ['cancelSupplier','closeSupplier']) orderElement(id).addEventListener('click',()=>{
+    if (!savingRepresentativeBuyer) sharedRegistry.close();
+  });
+}
+
+const productDialog = orderElement('productCatalogDialog');
+const productForm = orderElement('productCatalogForm');
+const productListRows = orderElement('catalogProductRows');
+const productListSearch = orderElement('catalogProductQuery');
+const productStatus = orderElement('productCatalogStatus');
+const productLookup = new WeakMap();
+const selectionForOrderRow = new WeakMap();
+const productRequest = (query,options) => orderRequest(query,{...options,resource:'ovino_products'});
+const productName = value => value.trim().replace(/\s+/g,' ');
+let nextProductPicker = 0;
+let catalogProducts = [];
+let catalogLoad;
+let productDialogRow;
+let productBeingEdited;
+let savingCatalogProduct = false;
+
+function findCatalogProducts(value) {
+  const query = buyerSearchKey(value);
+  return catalogProducts.filter(product=>buyerSearchKey(product.name).includes(query) || product.code.includes(query));
+}
+
+function renderProductCatalog() {
+  if (!productListRows.isConnected) return;
+  const products = findCatalogProducts(productListSearch.value);
+  productListRows.innerHTML = products.map(product=>'<tr><td><strong>'+orderEsc(product.code)+
+    '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.unit)+
+    '</td><td><button type="button" class="redirect" data-catalog-edit="'+product.id+'">Editar</button></td></tr>').join('') ||
+    '<tr><td colspan="4" class="emptyrow">Nenhum produto encontrado.</td></tr>';
+}
+
+async function refreshProductCatalog() {
+  if (catalogLoad) return catalogLoad;
+  catalogLoad = (async ()=>{
+    if (productStatus.isConnected) productStatus.textContent = 'Carregando produtos…';
+    try {
+      const records = [];
+      let page;
+      do {
+        const query = {select:'id,code,name,unit',order:'code.asc',limit:200};
+        if (records.length) query.code = 'gt.'+records.at(-1).code;
+        page = await productRequest(query);
+        records.push(...page);
+      } while (page.length===200);
+      catalogProducts = records;
+      renderProductCatalog();
+      if (productStatus.isConnected) productStatus.textContent = '';
+    } catch (error) {
+      if (productStatus.isConnected) productStatus.textContent = 'Não foi possível carregar o catálogo. Abra Cadastros novamente para tentar.';
+      throw error;
+    }
+  })().finally(()=>{catalogLoad = undefined;});
+  return catalogLoad;
+}
+
+function chooseCatalogProduct(row,product) {
+  selectionForOrderRow.set(row,product);
+  row.querySelector('[name=product]').value = product.name;
+  row.querySelector('[name=code]').value = product.code;
+  row.querySelector('[name=unit]').value = product.unit;
+  productLookup.get(row).close();
+  updateOrderTotal();
+}
+
+function orderProductPicker(row) {
+  const input = row.querySelector('[name=product]');
+  const choices = row.querySelector('[role=listbox]');
+  const picker = input.parentElement;
+  const id = 'productChoices'+(++nextProductPicker);
+  choices.id = id;
+  input.setAttribute('aria-controls',id);
+  let results = [];
+  let active = -1;
+  let searching = 0;
+
+  function close() {
+    searching++;
+    choices.hidden = true;
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
+  }
+  async function show() {
+    const request = ++searching;
+    const value = productName(input.value);
+    if (selectionForOrderRow.has(row)) return;
+    try {
+      await catalogLoad;
+      if (request!==searching) return;
+    } catch {
+      if (request===searching) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Feche e abra o pedido para tentar novamente.';
+      return;
+    }
+    const matches = findCatalogProducts(value);
+    results = matches.slice(0,12);
+    if (value && !matches.some(product=>product.code===value || buyerSearchKey(product.name)===buyerSearchKey(value))) results.push(null);
+    active = -1;
+    input.removeAttribute('aria-activedescendant');
+    choices.innerHTML = results.map((product,index)=>'<div role="option" aria-selected="false" id="'+id+'-'+
+      index+'" data-index="'+index+'">'+(product?'<strong>'+orderEsc(product.name)+'</strong><small>'+orderEsc(product.code)+'</small>':
+        '<strong>+ Cadastrar produto</strong>')+'</div>').join('');
+    choices.hidden = results.length===0;
+    input.setAttribute('aria-expanded',String(results.length>0));
+  }
+  function choose(index) {
+    if (index<0 || index>=results.length) return;
+    const product = results[index];
+    if (product) {
+      chooseCatalogProduct(row,product);
+      row.querySelector('[name=qty]').focus();
+    } else {
+      close();
+      openProductCatalog({row,query:input.value});
+    }
+  }
+  productLookup.set(row,{close,show});
+  input.addEventListener('focus',show);
+  input.addEventListener('input',()=>{
+    selectionForOrderRow.delete(row);
+    row.querySelector('[name=code]').value = '';
+    row.querySelector('[name=unit]').value = '';
+    void show();
+  });
+  picker.addEventListener('focusout',event=>{if (!picker.contains(event.relatedTarget)) close();});
+  choices.addEventListener('mousedown',event=>event.preventDefault());
+  choices.addEventListener('click',event=>{
+    const option = event.target.closest('[data-index]');
+    if (option) choose(Number(option.dataset.index));
+  });
+  input.addEventListener('keydown',event=>{
+    if (choices.hidden) return;
+    if (event.key==='Escape') {
+      event.preventDefault();
+      close();
+    } else if (event.key==='Enter') {
+      event.preventDefault();
+      if (active>=0) choose(active);
+      else if (results.length===1 && results[0]) choose(0);
+    } else if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+      event.preventDefault();
+      const delta = event.key==='ArrowDown'?1:-1;
+      active = active<0?(delta===1?0:results.length-1):(active+delta+results.length)%results.length;
+      for (const [index,option] of Array.from(choices.children).entries()) option.setAttribute('aria-selected',String(index===active));
+      const current = choices.children[active];
+      input.setAttribute('aria-activedescendant',current.id);
+      current.scrollIntoView({block:'nearest'});
+    }
+  });
+  return input;
+}
+
+function openProductCatalog({row,query='',product}={}) {
+  productDialogRow = row;
+  productBeingEdited = product;
+  productForm.reset();
+  const fields = productForm.elements;
+  fields.code.readOnly = Boolean(product);
+  fields.code.value = product?.code || (/^\d{5}$/.test(query.trim())?query.trim():'');
+  fields.name.value = product?.name || (/^\d+$/.test(query.trim())?'':productName(query));
+  fields.unit.value = product?.unit || 'kg';
+  orderElement('productCatalogTitle').textContent = product?'Editar produto':'Novo produto';
+  orderElement('saveProductCatalog').textContent = row?'Salvar e usar no pedido':'Salvar produto';
+  orderElement('productCatalogError').textContent = '';
+  productDialog.showModal();
+  (fields.code.readOnly || fields.code.value ? fields.name : fields.code).focus();
+}
+
+productForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (savingCatalogProduct) return;
+  const fields = productForm.elements;
+  const body = {name:productName(fields.name.value),unit:fields.unit.value};
+  const error = orderElement('productCatalogError');
+  if (!body.name) {
+    error.textContent = 'Informe a descrição do produto.';
+    return;
+  }
+  savingCatalogProduct = true;
+  const submit = orderElement('saveProductCatalog');
+  submit.disabled = true;
+  error.textContent = '';
+  try {
+    const row = productDialogRow;
+    const [saved] = productBeingEdited
+      ? await productRequest({id:'eq.'+productBeingEdited.id},{method:'PATCH',body})
+      : await productRequest({},{method:'POST',body:{...body,code:fields.code.value}});
+    if (!saved) throw new Error('Não foi possível salvar o produto.');
+    catalogProducts = [...catalogProducts.filter(product=>product.id!==saved.id),saved].sort((a,b)=>a.code.localeCompare(b.code));
+    renderProductCatalog();
+    productDialog.close();
+    if (row?.isConnected) {
+      chooseCatalogProduct(row,saved);
+      row.querySelector('[name=qty]').focus();
+    }
+  } catch (failure) {
+    error.textContent = failure.message;
+  } finally {
+    savingCatalogProduct = false;
+    submit.disabled = false;
+  }
+});
+productDialog.addEventListener('cancel',event=>{if (savingCatalogProduct) event.preventDefault();});
+for (const id of ['closeProductCatalog','cancelProductCatalog']) orderElement(id).addEventListener('click',()=>{
+  if (!savingCatalogProduct) productDialog.close();
+});
+orderElement('newCatalogProduct').addEventListener('click',()=>openProductCatalog());
+productListSearch.addEventListener('input',renderProductCatalog);
+productListRows.addEventListener('click',event=>{
+  const edit = event.target.closest('[data-catalog-edit]');
+  if (!edit) return;
+  const product = catalogProducts.find(item=>item.id===edit.dataset.catalogEdit);
+  if (product) openProductCatalog({product});
+});
 
 restoreAdminSession();
 })();
