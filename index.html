@@ -341,6 +341,35 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .registry-email-row button{height:43px;padding-inline:13px}
 #orderEmailRecipient{width:100%}
 @media(max-width:520px){.registry-email-row{grid-template-columns:minmax(0,1fr) auto}.registry-email-row label:first-child{grid-column:1/-1}}
+.registry-phone-row{display:grid;grid-template-columns:minmax(120px,1.25fr) minmax(160px,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
+.registry-phone-row label{min-width:0}.registry-phone-row button{height:43px;padding-inline:13px}
+@media(max-width:520px){.registry-phone-row{grid-template-columns:minmax(0,1fr) auto}.registry-phone-row label:first-child{grid-column:1/-1}}
+
+#supplierDialog{width:min(1320px,calc(100% - 36px));max-width:none;max-height:calc(100dvh - 28px);padding:0;overflow:hidden}
+#supplierDialog[open]{display:flex;flex-direction:column}
+#supplierDialog .dialoghead{margin:0;padding:12px 22px;border-bottom:1px solid var(--line)}
+#supplierForm{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 22px 0;scroll-padding-bottom:74px}
+#supplierForm .formfooter{position:sticky;bottom:0;z-index:1;background:#fff;margin:12px -22px 0;padding:10px 22px;border-top:1px solid var(--line)}
+#supplierForm .registry-identity,#supplierForm .registry-communications{display:grid;gap:10px 16px}
+#supplierForm .registry-identity>.fields,#supplierForm .registry-identity>.quickline{margin:0;align-items:end}
+#supplierForm .registry-identity>.fields>label{grid-column:1/-1}
+#supplierForm #supplierStatus:empty{display:none}
+#supplierFields>label,#supplierForm fieldset{min-width:0}
+#supplierFields>label:has(>input[name=address]){grid-column:1/-1}
+@media(min-width:900px){
+  #supplierForm .registry-identity{grid-template-columns:minmax(200px,1fr) minmax(0,2.5fr)}
+  #supplierForm .registry-communications{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  #supplierFields{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px 14px}
+  #supplierFields>label{grid-column:span 2}
+  #supplierFields>label:has(>input[name=street]){grid-column:span 3}
+  #supplierFields>label:has(>input:is([name=number],[name=uf],[name=zip])){grid-column:span 1}
+}
+@media(max-width:560px){
+  #supplierDialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}
+  #supplierDialog .dialoghead{padding-inline:12px}
+  #supplierForm{padding-inline:12px}
+  #supplierForm .formfooter{margin-inline:-12px;padding-inline:12px}
+}
 </style>
 </head>
 <body>
@@ -519,25 +548,25 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <dialog id="dialog" aria-labelledby="formTitle"><div class="dialoghead"><h2 id="formTitle"></h2><button type="button" id="closeDialog" aria-label="Fechar">✕</button></div><form id="form"><div id="formContent"></div><p id="error" class="error" role="alert"></p><div class="formfooter"><button type="button" id="cancel">Cancelar</button><button type="submit" class="primary">Salvar movimento</button></div></form></dialog>
 <dialog id="supplierDialog" class="wide" aria-labelledby="supplierTitle"><div class="dialoghead"><h2 id="supplierTitle">Novo cadastro</h2><button type="button" id="closeSupplier" aria-label="Fechar cadastro">✕</button></div>
 <form id="supplierForm" autocomplete="off">
-<div class="fields"><label>Tipo de cadastro<select name="registryRole" required><option value="">Selecione</option><option value="customer">Cliente</option><option value="supplier">Fornecedor</option><option value="both">Cliente e fornecedor</option></select></label></div>
-<div class="quickline"><label class="field">CPF ou CNPJ<input name="doc" maxlength="24" autocomplete="off" placeholder="Informe CPF ou CNPJ"></label><button type="button" id="lookupSupplier">Buscar CNPJ</button></div>
+<div class="registry-identity"><div class="fields"><label>Tipo de cadastro<select name="registryRole" required><option value="">Selecione</option><option value="customer">Cliente</option><option value="supplier">Fornecedor</option><option value="both">Cliente e fornecedor</option></select></label></div>
+<div class="quickline"><label class="field">CPF ou CNPJ<input name="doc" maxlength="24" autocomplete="off" placeholder="Informe CPF ou CNPJ"></label><button type="button" id="lookupSupplier">Buscar CNPJ</button></div></div>
 <p class="formnote">Para CPF, importe o XML da NF-e do produtor ou consulte o cadastro estadual. A busca de CNPJ usa a BrasilAPI.</p>
 <div class="officialLinks"><a href="https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/Cnpjreva_S.aspx" target="_blank" rel="noopener noreferrer">Receita Federal · CNPJ</a><a href="https://www.gov.br/pt-br/servicos/consultar-cadastro-de-pessoas-fisicas" target="_blank" rel="noopener noreferrer">Receita Federal · CPF</a><a href="https://www.sefaz.mt.gov.br/cadastro/emissaocartao/emissaocartaocontribuinteacessodireto" target="_blank" rel="noopener noreferrer">Sefaz-MT · Consultar produtor por CPF</a><a href="https://www.sintegra.gov.br/new_bv.html" target="_blank" rel="noopener noreferrer">Sintegra por UF</a></div>
 <div class="quickline" id="registryXml" hidden><label class="field">Importar dados do produtor pelo XML<input type="file" id="supplierXml" accept=".xml,application/xml,text/xml"></label><button type="button" id="usePurchaseIssuer" hidden>Usar emitente do XML da compra</button></div>
 <p id="supplierStatus" role="status"></p><div class="fields" id="supplierFields"></div>
-<fieldset class="registry-contact">
+<div class="registry-communications"><fieldset class="registry-contact">
 <legend>Contato e telefone</legend>
-<div class="fields">
-<label>Nome do contato<input name="contactName" maxlength="120" autocomplete="off"></label>
-<label>Telefone com DDD<input name="phone" type="tel" inputmode="tel" maxlength="45" placeholder="Ex. (65) 99999-0000"></label>
-</div>
+<div id="registryContactRows"></div>
+<button type="button" id="addRegistryContact">+ Adicionar contato</button>
+<input name="contactName" type="hidden">
+<input name="phone" type="hidden">
 <input name="email" type="hidden">
 </fieldset>
 <fieldset class="registry-contact">
 <legend>E-mails</legend>
 <div id="registryEmailRows"></div>
 <button type="button" id="addRegistryEmail">+ Adicionar e-mail</button>
-</fieldset>
+</fieldset></div>
 
 <div class="formfooter"><button type="button" id="cancelSupplier">Cancelar</button><button type="submit" class="primary" id="saveSupplier">Salvar cadastro</button><button type="submit" id="saveAnotherSupplier">Salvar e cadastrar outro</button></div>
 </form></dialog>
@@ -1308,6 +1337,7 @@ function fillSupplierForm(record) {
   for (const [name] of supplierFields) inputs[name].value = record[name] || '';
   inputs.farms.value = (record.farms || []).join('\n');
   fillRegistryEmails(record);
+  fillRegistryContacts(record);
 }
 function updateRegistryRole(requestedRole) {
   const inputs = $('supplierForm').elements;
@@ -1363,6 +1393,7 @@ function openRegistryDialog({doc='',customerId='',fromPurchase=false,fromSale=fa
   supplierContext = {fromPurchase,fromSale,fromExpense,fromOrder,supplierDoc:'',customerId:''};
   form.reset();
   fillRegistryEmails();
+  fillRegistryContacts();
   $('supplierStatus').textContent = '';
   $('supplierStatus').classList.remove('error');
   inputs.doc.readOnly = false;
@@ -1399,6 +1430,7 @@ function applyInvoiceIssuer(issuer) {
   $('lookupSupplier').disabled = validCpf(doc);
   for (const [name] of supplierFields) if (issuer[name]) inputs[name].value = issuer[name];
   importRegistryEmail(issuer.email);
+  importRegistryPhone(issuer.phone);
   supplierStatus('Dados do emitente preenchidos pelo XML. Confira e salve o fornecedor.');
 }
 async function importSupplierXml(input) {
@@ -1442,6 +1474,7 @@ async function lookupSupplierRecord() {
     }
     for (const [name,value] of Object.entries(company)) if (value) inputs[name].value = value;
     importRegistryEmail(company.email);
+    importRegistryPhone(company.phone);
     status('Dados preenchidos. Confira a inscrição estadual e informe as fazendas de origem.');
   } catch {
     if (current()) status('Consulta indisponível. Use o link da Receita Federal ou preencha os dados.',true);
@@ -1697,7 +1730,7 @@ async function saveRegistryRecord(event) {
   }
   const record = {doc,...Object.fromEntries(supplierFields.map(([fieldName])=>[fieldName,value(fieldName)])),
     name,farms:[...new Set(value('farms').split('\n').map(farm=>farm.trim()).filter(Boolean))]};
-  try { Object.assign(record,readRegistryEmails()); } catch (error) { return supplierStatus(error.message,true); }
+  try { Object.assign(record,readRegistryContacts(),readRegistryEmails()); } catch (error) { return supplierStatus(error.message,true); }
   record.uf = record.uf.toUpperCase();
   const previous = previousSupplier || clients.find(item=>item.id===supplierContext.customerId);
   if (!record.address || record.address===previous?.address) record.address = addressLine(record) || record.address;
@@ -2506,7 +2539,7 @@ function changeSaleCustomer(select) {
 }
 function renderCustomers() {
   const search = $('customerQuery').value.trim().toLocaleLowerCase('pt-BR');
-  const customers = registeredCustomers().filter(customer=>[customer.name,customer.doc,customer.phone,customer.contactName]
+  const customers = registeredCustomers().filter(customer=>[customer.name,customer.doc,...configuredRegistryContacts(customer).flatMap(contact=>[contact.name,contact.phone])]
     .some(value=>value?.toLocaleLowerCase('pt-BR').includes(search)))
     .sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   $('customerRows').innerHTML = customers.map(customer=>'<tr><td>'+escapeHtml(customer.name)+(customer.contactName?'<small>'+escapeHtml(customer.contactName)+'</small>':'')+'</td><td>'+escapeHtml(customer.doc || '—')+
@@ -3259,6 +3292,7 @@ $('chamberFilter').addEventListener('change',renderLots);
 $('statusFilter').addEventListener('change',renderLots);
 $('supplierFields').innerHTML = registryAddressFields.map(purchaseField).join('')+
   '<div class="field full" id="registryFarms" hidden>'+field('Fazendas de origem (uma por linha)','<textarea name="farms" rows="3" maxlength="2000"></textarea>')+'</div>';
+configureRegistryStreet();
 $('supplierQuery').addEventListener('input',renderSuppliers);
 $('supplierForm').addEventListener('submit',saveRegistryRecord);
 $('supplierDialog').addEventListener('cancel',event=>{if (savingRegistryBuyer) event.preventDefault();});
@@ -3978,6 +4012,7 @@ function safeBuyerDetails(record) {
     .filter(field=>!['name','phone','email'].includes(field) && typeof record[field]==='string')
     .map(field=>[field,record[field].slice(0,field==='contactName'?120:300)]));
   if (Array.isArray(record.emails)) details.emails = configuredContactEmails(record);
+  if (Array.isArray(record.contacts)) details.contacts = configuredRegistryContacts(record);
   return details;
 }
 
@@ -4131,6 +4166,7 @@ let savingRepresentativeBuyer = false;
 function openRepresentativeRegistry(name) {
   sharedRegistryForm.reset();
   fillRegistryEmails();
+  fillRegistryContacts();
   const fields = sharedRegistryForm.elements;
   fields.registryRole.value = 'customer';
   fields.name.value = name;
@@ -4148,6 +4184,7 @@ function initRepresentativeRegistry() {
   for (const option of fields.registryRole.options) option.disabled = option.value!=='customer';
   orderElement('supplierFields').innerHTML = registryAddressFields.map(([name,label,type])=>
     '<label>'+label+'<input name="'+name+'" maxlength="300"'+(type==='required'?' required':'')+'></label>').join('');
+  configureRegistryStreet();
   openBuyerRegistryFromOrder = openRepresentativeRegistry;
   const status = (message,error=false)=>{
     const node = orderElement('supplierStatus');
@@ -4167,6 +4204,7 @@ function initRepresentativeRegistry() {
       if (!company) return status('CNPJ não encontrado. Confira os dados informados.',true);
       for (const [name,value] of Object.entries(company)) if (value) fields[name].value = value;
       importRegistryEmail(company.email);
+      importRegistryPhone(company.phone);
       status('Dados preenchidos. Confira o cadastro antes de salvar.');
     } catch {
       if (sharedRegistry.open) status('Consulta indisponível. Preencha o cadastro com os dados da empresa.',true);
@@ -4184,7 +4222,7 @@ function initRepresentativeRegistry() {
       status('Confira o nome e o CPF ou CNPJ do cliente.',true);
       return;
     }
-    try { Object.assign(record,readRegistryEmails()); } catch (error) { return status(error.message,true); }
+    try { Object.assign(record,readRegistryContacts(),readRegistryEmails()); } catch (error) { return status(error.message,true); }
     record.uf = record.uf.toUpperCase();
     record.address ||= addressLine(record);
     savingRepresentativeBuyer = true;
@@ -4529,6 +4567,77 @@ function setOrderEmailRecipients(doc,recipients) {
   orderEmailRecipient.value = String(recipients.indexOf(preferredContactEmail(recipients)));
   refreshOrderEmailTarget();
 }
+
+function configureRegistryStreet() {
+  const street = orderElement('supplierForm').elements.street;
+  street.placeholder = 'Rua, avenida, estrada ou rodovia';
+  street.autocomplete = 'address-line1';
+}
+const registryContactRows = orderElement('registryContactRows');
+const addRegistryContactButton = orderElement('addRegistryContact');
+const maxRegistryContacts = 12;
+
+function configuredRegistryContacts(record) {
+  if (!record) return [];
+  const contacts = Array.isArray(record.contacts) ? record.contacts :
+    [{name:record.contactName,phone:record.phone}];
+  return contacts.slice(0,maxRegistryContacts).map(item=>({
+    name:typeof item?.name==='string'?item.name.trim().slice(0,120):'',
+    phone:typeof item?.phone==='string'?item.phone.trim().slice(0,45):''
+  })).filter(item=>item.name || item.phone);
+}
+
+function addRegistryContactRow(contact={}) {
+  if (registryContactRows.children.length>=maxRegistryContacts) return;
+  const row = document.createElement('div');
+  row.className = 'registry-phone-row';
+  row.innerHTML = '<label>Nome do contato<input data-registry-contact-name maxlength="120" autocomplete="off"></label>'+
+    '<label>Telefone com DDD<input data-registry-contact-phone type="tel" inputmode="tel" maxlength="45" placeholder="Ex. (65) 99999-0000"></label>'+
+    '<button type="button" data-remove-registry-contact aria-label="Remover contato">×</button>';
+  const name = row.querySelector('[data-registry-contact-name]');
+  name.value = contact.name || '';
+  row.querySelector('[data-registry-contact-phone]').value = contact.phone || '';
+  registryContactRows.append(row);
+  addRegistryContactButton.disabled = registryContactRows.children.length>=maxRegistryContacts;
+  return name;
+}
+
+function fillRegistryContacts(record) {
+  registryContactRows.replaceChildren();
+  const contacts = configuredRegistryContacts(record);
+  for (const contact of contacts.length?contacts:[{}]) addRegistryContactRow(contact);
+}
+
+function readRegistryContacts() {
+  const contacts = configuredRegistryContacts({contacts:[...registryContactRows.children].map(row=>({
+    name:row.querySelector('[data-registry-contact-name]').value,
+    phone:row.querySelector('[data-registry-contact-phone]').value
+  }))});
+  const main = contacts[0];
+  return {contacts,contactName:main?.name || '',phone:main?.phone || ''};
+}
+
+function importRegistryPhone(value) {
+  const phone = String(value || '').trim();
+  if (!phone) return;
+  const rows = [...registryContactRows.children];
+  const numbers = rows.map(row=>row.querySelector('[data-registry-contact-phone]'));
+  const key = phone.replace(/\D/g,'');
+  if (numbers.some(input=>input.value.trim() && (key?input.value.replace(/\D/g,'')===key:input.value.trim()===phone))) return;
+  const empty = numbers.find(input=>!input.value.trim());
+  if (empty) empty.value = phone.slice(0,45);
+  else addRegistryContactRow({phone:phone.slice(0,45)});
+}
+
+addRegistryContactButton.addEventListener('click',()=>addRegistryContactRow()?.focus());
+registryContactRows.addEventListener('click',event=>{
+  const button = event.target.closest('[data-remove-registry-contact]');
+  if (!button) return;
+  button.closest('.registry-phone-row').remove();
+  if (!registryContactRows.children.length) addRegistryContactRow();
+  addRegistryContactButton.disabled = registryContactRows.children.length>=maxRegistryContacts;
+  addRegistryContactButton.focus();
+});
 
 restoreAdminSession();
 })();
