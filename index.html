@@ -412,6 +412,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #downloadBlankCustomerPdf{margin-right:auto}
 #supplierForm:has(select[name=registryRole] option[value=supplier]:checked) #downloadBlankCustomerPdf{display:none}
 @media(max-width:500px){#downloadBlankCustomerPdf{margin-right:0;flex-basis:100%}}
+#ovinoApp:has(#orders:not([hidden])) .heading{margin-bottom:14px}
+#ovinoApp #orders .orders-sheet{min-width:1040px}
+.orders-sheet .sheet-owner{max-width:220px;min-width:120px;overflow-wrap:anywhere}
+.orders-sheet .sheet-note-action{color:#174a37;border-color:#b5cfc1}
 </style>
 </head>
 <body>
@@ -530,9 +534,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
-<thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+<thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
 <tbody id="ordersList"></tbody>
-<tfoot id="ordersTotals" hidden><tr><th scope="row" colspan="3">Total dos pedidos exibidos</th><td id="orderQuantityTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
+<tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos exibidos</th><td id="orderQuantityTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
 </table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
@@ -3209,7 +3213,7 @@ function showView(view) {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
     cadastros:'Gerencie clientes, fornecedores e o catálogo de produtos.',
-    orders:'Emita pedidos e acompanhe as notas de venda.',
+    orders:'Acompanhe os pedidos de todos os representantes e gere as notas de venda.',
     sales:'Contas a receber e histórico de vendas.',
     representatives:'Cadastre acessos para os representantes comerciais.',
     expenses:'Registre notas de despesas e consulte os valores por período.'
@@ -3500,13 +3504,15 @@ function showBuyerSyncError() {
 }
 
 void refreshAdminBuyers().catch(showBuyerSyncError);
-function openCatalogFromLink() {
-  if (location.hash!=='#produtos') return;
-  showView('cadastros');
-  showRegistrySection('products');
+function openAdminSectionFromLink() {
+  if (location.hash==='#pedidos') showView('orders');
+  if (location.hash==='#produtos') {
+    showView('cadastros');
+    showRegistrySection('products');
+  }
 }
-window.addEventListener('hashchange',openCatalogFromLink);
-openCatalogFromLink();
+window.addEventListener('hashchange',openAdminSectionFromLink);
+openAdminSectionFromLink();
 }
 
 const authConfig = {"url":"https://zueiatlyevcawqomkjht.supabase.co","publishableKey":"sb_publishable_exCio4AlsarFIhc8d_1mmw_ZrtXz2Ah"};
@@ -3715,23 +3721,27 @@ function orderSheetTotals(orders) {
 }
 
 function renderOrders() {
+  const admin = activeSession.role==='admin';
   const list = orderElement('ordersList');
+  orderElement('ordersOwnerHeading').hidden = !admin;
+  orderElement('ordersTotalsLabel').colSpan = admin?4:3;
   list.innerHTML = loadedOrders.map((order,index)=>{
     const items = order.items?.length ? order.items : [null];
     const span = ' rowspan="'+items.length+'"';
     const shade = index%2?' class="sheet-alternate"':'';
     const identity = '<td'+span+'><strong>'+orderNumber(order)+
       '</strong><small>'+orderDate.format(new Date(order.created_at))+'</small></td><td'+span+'><strong>'+
-      orderEsc(order.buyer)+'</strong>'+(activeSession.role==='admin' ?
-        '<small>Registrado por '+orderEsc(order.representative)+'</small>' : '')+'</td>';
+      orderEsc(order.buyer)+'</strong></td>'+(admin ?
+        '<td'+span+' class="sheet-owner">'+orderEsc(order.representative || '—')+'</td>' : '');
     const actions = '<td'+span+' class="sheet-date">'+orderDay(order.delivery)+'</td>'+
       '<td'+span+' class="num"><strong>'+orderMoney.format(order.total)+'</strong></td>'+
       '<td'+span+'><span class="badge '+(order.issued_at?'ok':'')+'">'+
       (order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td'+span+'><div class="order-actions">'+
       '<button type="button" data-order-view="'+orderEsc(order.id)+'">Ver pedido</button>'+
       (canEditOrder(order)?'<button type="button" data-order-edit="'+orderEsc(order.id)+'">Editar</button>':'')+
-      (activeSession.role==='admin' && order.issued_at ?
-        '<button type="button" data-order-note="'+orderEsc(order.id)+'">Ver nota de venda</button>' : '')+'</div></td>';
+      (admin ? (order.issued_at ?
+        '<button type="button" data-order-note="'+orderEsc(order.id)+'">Ver nota de venda</button>' :
+        '<button type="button" class="sheet-note-action" data-order-prepare-note="'+orderEsc(order.id)+'">Gerar nota</button>') : '')+'</div></td>';
     return items.map((item,itemIndex)=>'<tr'+shade+'>'+
       (itemIndex===0?identity:'')+
       '<td class="sheet-product">'+(item?orderEsc(item.product):'—')+'</td>'+
@@ -4266,12 +4276,17 @@ orderElement('closeOrderEmail').addEventListener('click',()=>orderEmailDialog.cl
 orderEmailDialog.addEventListener('close',()=>{emailDocument = undefined;});
 
 orderElement('ordersList').addEventListener('click',event=>{
-  const button = event.target.closest('[data-order-view],[data-order-note],[data-order-edit]');
+  const button = event.target.closest('[data-order-view],[data-order-note],[data-order-edit],[data-order-prepare-note]');
   if (!button) return;
-  const order = loadedOrders.find(item=>item.id===(button.dataset.orderNote || button.dataset.orderView || button.dataset.orderEdit));
+  const order = loadedOrders.find(item=>item.id===(button.dataset.orderNote || button.dataset.orderView ||
+    button.dataset.orderEdit || button.dataset.orderPrepareNote));
   if (!order) return;
-  if (button.dataset.orderEdit) void openOrderEditor(order);
-  else showOrderDetail(order,button.dataset.orderNote ? 'note' : 'order');
+  if (button.dataset.orderEdit) {
+    void openOrderEditor(order);
+  } else {
+    showOrderDetail(order,button.dataset.orderNote ? 'note' : 'order');
+    if (button.dataset.orderPrepareNote && activeSession.role==='admin') orderElement('issueSalesNote').focus();
+  }
 });
 orderElement('newSalesOrder').addEventListener('click',()=>{
   prepareOrderForm();
