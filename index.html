@@ -335,6 +335,12 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .buyer-heading{margin-bottom:4px}.buyer-heading button{padding:3px 8px;font-size:12px;color:var(--green)}
 #productsRegistry,#peopleRegistry{min-width:0}
 .order-email-actions{flex-wrap:wrap;align-items:center}
+.registry-contact{margin-top:14px}
+.registry-email-row{display:grid;grid-template-columns:minmax(110px,.65fr) minmax(190px,1.6fr) auto;align-items:end;gap:8px;margin-bottom:8px}
+.registry-email-row label{min-width:0}
+.registry-email-row button{height:43px;padding-inline:13px}
+#orderEmailRecipient{width:100%}
+@media(max-width:520px){.registry-email-row{grid-template-columns:minmax(0,1fr) auto}.registry-email-row label:first-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -502,7 +508,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </dialog>
 <dialog class="wide" id="orderEmailDialog" aria-labelledby="orderEmailTitle">
 <div class="dialoghead"><h2 id="orderEmailTitle">Enviar por e-mail</h2><button type="button" id="closeOrderEmail" aria-label="Fechar envio por e-mail">✕</button></div>
-<dl class="order-facts"><div><dt>Destinatário cadastrado</dt><dd id="orderEmailRecipient"></dd></div><div><dt>Assunto</dt><dd id="orderEmailSubject"></dd></div></dl>
+<dl class="order-facts"><div><dt><label for="orderEmailRecipient">Destinatário cadastrado</label></dt><dd><select id="orderEmailRecipient"></select></dd></div><div><dt>Assunto</dt><dd id="orderEmailSubject"></dd></div></dl>
 <p>Abra o rascunho com o PDF anexado no seu aplicativo de e-mail e confirme o envio. Para escrever pelo seu próprio e-mail, baixe o PDF e anexe à mensagem.</p>
 <div class="formfooter order-email-actions">
 <button type="button" id="downloadEmailPdf">Baixar PDF</button>
@@ -519,6 +525,20 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="officialLinks"><a href="https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/Cnpjreva_S.aspx" target="_blank" rel="noopener noreferrer">Receita Federal · CNPJ</a><a href="https://www.gov.br/pt-br/servicos/consultar-cadastro-de-pessoas-fisicas" target="_blank" rel="noopener noreferrer">Receita Federal · CPF</a><a href="https://www.sefaz.mt.gov.br/cadastro/emissaocartao/emissaocartaocontribuinteacessodireto" target="_blank" rel="noopener noreferrer">Sefaz-MT · Consultar produtor por CPF</a><a href="https://www.sintegra.gov.br/new_bv.html" target="_blank" rel="noopener noreferrer">Sintegra por UF</a></div>
 <div class="quickline" id="registryXml" hidden><label class="field">Importar dados do produtor pelo XML<input type="file" id="supplierXml" accept=".xml,application/xml,text/xml"></label><button type="button" id="usePurchaseIssuer" hidden>Usar emitente do XML da compra</button></div>
 <p id="supplierStatus" role="status"></p><div class="fields" id="supplierFields"></div>
+<fieldset class="registry-contact">
+<legend>Contato e telefone</legend>
+<div class="fields">
+<label>Nome do contato<input name="contactName" maxlength="120" autocomplete="off"></label>
+<label>Telefone com DDD<input name="phone" type="tel" inputmode="tel" maxlength="45" placeholder="Ex. (65) 99999-0000"></label>
+</div>
+<input name="email" type="hidden">
+</fieldset>
+<fieldset class="registry-contact">
+<legend>E-mails</legend>
+<div id="registryEmailRows"></div>
+<button type="button" id="addRegistryEmail">+ Adicionar e-mail</button>
+</fieldset>
+
 <div class="formfooter"><button type="button" id="cancelSupplier">Cancelar</button><button type="submit" class="primary" id="saveSupplier">Salvar cadastro</button><button type="submit" id="saveAnotherSupplier">Salvar e cadastrar outro</button></div>
 </form></dialog>
 <dialog id="expenseDialog" class="wide" aria-labelledby="expenseTitle">
@@ -624,9 +644,10 @@ const supplierFields = [
   ['name','Nome ou razão social','required'],['tradeName','Nome fantasia'],
   ['stateRegistration','Inscrição estadual'],['status','Situação cadastral do CNPJ'],
   ['street','Logradouro'],['number','Número'],['extra','Complemento'],['district','Bairro'],
-  ['city','Município'],['uf','UF'],['zip','CEP'],['phone','Telefone'],['email','E-mail'],
+  ['city','Município'],['uf','UF'],['zip','CEP'],['contactName','Nome do contato'],['phone','Telefone'],['email','E-mail'],
   ['address','Endereço completo']
 ];
+const registryAddressFields = supplierFields.filter(([name])=>!['contactName','phone','email'].includes(name));
 function validCpf(value) {
   if (!/^\d{11}$/.test(value) || /^(\d)\1+$/.test(value)) return false;
   return [9,10].every(length=>{
@@ -1286,6 +1307,7 @@ function fillSupplierForm(record) {
   const inputs = $('supplierForm').elements;
   for (const [name] of supplierFields) inputs[name].value = record[name] || '';
   inputs.farms.value = (record.farms || []).join('\n');
+  fillRegistryEmails(record);
 }
 function updateRegistryRole(requestedRole) {
   const inputs = $('supplierForm').elements;
@@ -1340,6 +1362,7 @@ function openRegistryDialog({doc='',customerId='',fromPurchase=false,fromSale=fa
   const supplier = findRegistered(doc || customer?.doc || '');
   supplierContext = {fromPurchase,fromSale,fromExpense,fromOrder,supplierDoc:'',customerId:''};
   form.reset();
+  fillRegistryEmails();
   $('supplierStatus').textContent = '';
   $('supplierStatus').classList.remove('error');
   inputs.doc.readOnly = false;
@@ -1375,6 +1398,7 @@ function applyInvoiceIssuer(issuer) {
   inputs.doc.value = doc;
   $('lookupSupplier').disabled = validCpf(doc);
   for (const [name] of supplierFields) if (issuer[name]) inputs[name].value = issuer[name];
+  importRegistryEmail(issuer.email);
   supplierStatus('Dados do emitente preenchidos pelo XML. Confira e salve o fornecedor.');
 }
 async function importSupplierXml(input) {
@@ -1417,6 +1441,7 @@ async function lookupSupplierRecord() {
       return;
     }
     for (const [name,value] of Object.entries(company)) if (value) inputs[name].value = value;
+    importRegistryEmail(company.email);
     status('Dados preenchidos. Confira a inscrição estadual e informe as fazendas de origem.');
   } catch {
     if (current()) status('Consulta indisponível. Use o link da Receita Federal ou preencha os dados.',true);
@@ -1672,6 +1697,7 @@ async function saveRegistryRecord(event) {
   }
   const record = {doc,...Object.fromEntries(supplierFields.map(([fieldName])=>[fieldName,value(fieldName)])),
     name,farms:[...new Set(value('farms').split('\n').map(farm=>farm.trim()).filter(Boolean))]};
+  try { Object.assign(record,readRegistryEmails()); } catch (error) { return supplierStatus(error.message,true); }
   record.uf = record.uf.toUpperCase();
   const previous = previousSupplier || clients.find(item=>item.id===supplierContext.customerId);
   if (!record.address || record.address===previous?.address) record.address = addressLine(record) || record.address;
@@ -1691,7 +1717,7 @@ async function saveRegistryRecord(event) {
       savingRegistryBuyer = false;
       if (submit) submit.disabled = false;
     }
-    Object.assign(record,{name:directoryBuyer.name,doc:directoryBuyer.document,phone:directoryBuyer.phone,email:directoryBuyer.email});
+    Object.assign(record,safeBuyerDetails(directoryBuyer.details),{name:directoryBuyer.name,doc:directoryBuyer.document,phone:directoryBuyer.phone,email:directoryBuyer.email});
   }
   const next = structuredClone(state);
   if (includesSupplier) {
@@ -2480,10 +2506,10 @@ function changeSaleCustomer(select) {
 }
 function renderCustomers() {
   const search = $('customerQuery').value.trim().toLocaleLowerCase('pt-BR');
-  const customers = registeredCustomers().filter(customer=>[customer.name,customer.doc,customer.phone]
+  const customers = registeredCustomers().filter(customer=>[customer.name,customer.doc,customer.phone,customer.contactName]
     .some(value=>value?.toLocaleLowerCase('pt-BR').includes(search)))
     .sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
-  $('customerRows').innerHTML = customers.map(customer=>'<tr><td>'+escapeHtml(customer.name)+'</td><td>'+escapeHtml(customer.doc || '—')+
+  $('customerRows').innerHTML = customers.map(customer=>'<tr><td>'+escapeHtml(customer.name)+(customer.contactName?'<small>'+escapeHtml(customer.contactName)+'</small>':'')+'</td><td>'+escapeHtml(customer.doc || '—')+
     '</td><td>'+escapeHtml(customer.phone || '—')+'</td><td><button type="button" class="redirect" data-edit-customer="'+
     escapeHtml(customer.id)+'">Editar</button></td></tr>').join('') || '<tr><td colspan="4" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
@@ -3231,7 +3257,7 @@ $('customerQuery').addEventListener('input',renderCustomers);
 $('query').addEventListener('input',renderLots);
 $('chamberFilter').addEventListener('change',renderLots);
 $('statusFilter').addEventListener('change',renderLots);
-$('supplierFields').innerHTML = supplierFields.map(purchaseField).join('')+
+$('supplierFields').innerHTML = registryAddressFields.map(purchaseField).join('')+
   '<div class="field full" id="registryFarms" hidden>'+field('Fazendas de origem (uma por linha)','<textarea name="farms" rows="3" maxlength="2000"></textarea>')+'</div>';
 $('supplierQuery').addEventListener('input',renderSuppliers);
 $('supplierForm').addEventListener('submit',saveRegistryRecord);
@@ -3868,18 +3894,15 @@ orderElement('sendOrderEmail').addEventListener('click',async event=>{
   }
   button.disabled = true;
   try {
-    const [buyer] = await buyerRequest({id:'eq.'+doc.order.buyer_id,select:'email'});
+    const [buyer] = await buyerRequest({id:'eq.'+doc.order.buyer_id,select:'email,details'});
     if (!detailDialog.open || selectedOrder?.id!==doc.order.id || selectedOrderIsNote!==doc.isNote) return;
-    const email = buyer?.email?.trim();
-    if (!registeredEmail(email)) {
+    const recipients = configuredContactEmails({...buyer?.details,email:buyer?.email});
+    if (!recipients.length) {
       status.textContent = 'Cadastre um e-mail válido para este cliente em Cadastros para preparar o envio.';
       return;
     }
-    emailDocument = {...doc,email};
-    orderElement('orderEmailRecipient').textContent = email;
+    setOrderEmailRecipients(doc,recipients);
     orderElement('orderEmailSubject').textContent = doc.subject;
-    orderElement('orderEmailCompose').href = 'mailto:'+email.split('@').map(encodeURIComponent).join('@')+
-      '?subject='+encodeURIComponent(doc.subject)+'&body='+encodeURIComponent(orderEmailMessage(doc.subject));
     orderEmailDialog.showModal();
   } catch {
     if (detailDialog.open && selectedOrder?.id===doc.order.id) status.textContent = 'Não foi possível consultar o e-mail do cadastro. Tente novamente.';
@@ -3951,9 +3974,11 @@ const cleanBuyerName = value => value.trim().replace(/\s+/g,' ');
 
 function safeBuyerDetails(record) {
   if (!record) return {};
-  return Object.fromEntries(supplierFields.map(([field])=>field)
+  const details = Object.fromEntries(supplierFields.map(([field])=>field)
     .filter(field=>!['name','phone','email'].includes(field) && typeof record[field]==='string')
-    .map(field=>[field,record[field].slice(0,300)]));
+    .map(field=>[field,record[field].slice(0,field==='contactName'?120:300)]));
+  if (Array.isArray(record.emails)) details.emails = configuredContactEmails(record);
+  return details;
 }
 
 function buyerRecord(record) {
@@ -4105,6 +4130,7 @@ let savingRepresentativeBuyer = false;
 
 function openRepresentativeRegistry(name) {
   sharedRegistryForm.reset();
+  fillRegistryEmails();
   const fields = sharedRegistryForm.elements;
   fields.registryRole.value = 'customer';
   fields.name.value = name;
@@ -4120,7 +4146,7 @@ function openRepresentativeRegistry(name) {
 function initRepresentativeRegistry() {
   const fields = sharedRegistryForm.elements;
   for (const option of fields.registryRole.options) option.disabled = option.value!=='customer';
-  orderElement('supplierFields').innerHTML = supplierFields.map(([name,label,type])=>
+  orderElement('supplierFields').innerHTML = registryAddressFields.map(([name,label,type])=>
     '<label>'+label+'<input name="'+name+'" maxlength="300"'+(type==='required'?' required':'')+'></label>').join('');
   openBuyerRegistryFromOrder = openRepresentativeRegistry;
   const status = (message,error=false)=>{
@@ -4140,6 +4166,7 @@ function initRepresentativeRegistry() {
       if (!sharedRegistry.open || normalizeDocument(fields.doc.value)!==doc) return;
       if (!company) return status('CNPJ não encontrado. Confira os dados informados.',true);
       for (const [name,value] of Object.entries(company)) if (value) fields[name].value = value;
+      importRegistryEmail(company.email);
       status('Dados preenchidos. Confira o cadastro antes de salvar.');
     } catch {
       if (sharedRegistry.open) status('Consulta indisponível. Preencha o cadastro com os dados da empresa.',true);
@@ -4157,6 +4184,7 @@ function initRepresentativeRegistry() {
       status('Confira o nome e o CPF ou CNPJ do cliente.',true);
       return;
     }
+    try { Object.assign(record,readRegistryEmails()); } catch (error) { return status(error.message,true); }
     record.uf = record.uf.toUpperCase();
     record.address ||= addressLine(record);
     savingRepresentativeBuyer = true;
@@ -4402,6 +4430,105 @@ productListRows.addEventListener('click',event=>{
   const product = catalogProducts.find(item=>item.id===edit.dataset.catalogEdit);
   if (product) openProductCatalog({product});
 });
+
+const emailPurposeLabels = {commercial:'Comercial',financial:'Financeiro',general:'Geral'};
+const registryEmails = orderElement('registryEmailRows');
+const addRegistryEmailButton = orderElement('addRegistryEmail');
+const maxRegistryEmails = 12;
+
+function configuredContactEmails(record) {
+  if (!record) return [];
+  const candidates = Array.isArray(record.emails) ? record.emails :
+    [{purpose:'general',address:record.email}];
+  const emails = new Map();
+  for (const item of candidates.slice(0,maxRegistryEmails)) {
+    const address = typeof item?.address==='string' ? item.address.trim() : '';
+    if (address.length>110 || !registeredEmail(address)) continue;
+    const purpose = Object.hasOwn(emailPurposeLabels,item?.purpose)?item.purpose:'general';
+    if (!emails.has(address.toLowerCase())) emails.set(address.toLowerCase(),{purpose,address});
+  }
+  return [...emails.values()];
+}
+
+function preferredContactEmail(entries) {
+  return entries.find(item=>item.purpose==='commercial') ||
+    entries.find(item=>item.purpose==='general') || entries[0];
+}
+
+function addRegistryEmailRow(entry={}) {
+  if (registryEmails.children.length>=maxRegistryEmails) return;
+  const row = document.createElement('div');
+  row.className = 'registry-email-row';
+  row.innerHTML = '<label>Finalidade<select data-email-purpose>'+
+    Object.entries(emailPurposeLabels).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')+
+    '</select></label><label>Endereço de e-mail<input type="email" data-email-address maxlength="110" placeholder="nome@empresa.com.br"></label>'+
+    '<button type="button" data-remove-registry-email aria-label="Remover e-mail">×</button>';
+  row.querySelector('[data-email-purpose]').value = entry.purpose || 'commercial';
+  const input = row.querySelector('[data-email-address]');
+  input.value = entry.address || '';
+  registryEmails.append(row);
+  addRegistryEmailButton.disabled = registryEmails.children.length>=maxRegistryEmails;
+  return input;
+}
+
+function fillRegistryEmails(record) {
+  registryEmails.replaceChildren();
+  const entries = configuredContactEmails(record);
+  for (const entry of entries.length?entries:[{}]) addRegistryEmailRow(entry);
+}
+
+function importRegistryEmail(value) {
+  const [entry] = configuredContactEmails({email:value});
+  if (!entry) return;
+  const inputs = [...registryEmails.querySelectorAll('[data-email-address]')];
+  if (inputs.some(input=>input.value.trim().toLowerCase()===entry.address.toLowerCase())) return;
+  const empty = inputs.find(input=>!input.value.trim());
+  if (empty) {
+    empty.value = entry.address;
+    empty.closest('.registry-email-row').querySelector('[data-email-purpose]').value = entry.purpose;
+  } else {
+    addRegistryEmailRow(entry);
+  }
+}
+
+function readRegistryEmails() {
+  const rows = [...registryEmails.children].map(row=>({
+    purpose:row.querySelector('[data-email-purpose]').value,
+    address:row.querySelector('[data-email-address]').value.trim()
+  })).filter(item=>item.address);
+  const emails = configuredContactEmails({emails:rows});
+  if (emails.length!==rows.length) throw new Error('Confira os e-mails e remova endereços duplicados.');
+  return {emails,email:preferredContactEmail(emails)?.address || ''};
+}
+
+addRegistryEmailButton.addEventListener('click',()=>addRegistryEmailRow()?.focus());
+registryEmails.addEventListener('click',event=>{
+  const button = event.target.closest('[data-remove-registry-email]');
+  if (!button) return;
+  button.closest('.registry-email-row').remove();
+  if (!registryEmails.children.length) addRegistryEmailRow();
+  addRegistryEmailButton.disabled = registryEmails.children.length>=maxRegistryEmails;
+  addRegistryEmailButton.focus();
+});
+
+const orderEmailRecipient = orderElement('orderEmailRecipient');
+function refreshOrderEmailTarget() {
+  const selected = emailDocument?.recipients[Number(orderEmailRecipient.value)];
+  if (!selected) return;
+  emailDocument.email = selected.address;
+  orderElement('orderEmailCompose').href = 'mailto:'+selected.address.split('@').map(encodeURIComponent).join('@')+
+    '?subject='+encodeURIComponent(emailDocument.subject)+'&body='+encodeURIComponent(orderEmailMessage(emailDocument.subject));
+}
+orderEmailRecipient.addEventListener('change',refreshOrderEmailTarget);
+
+function setOrderEmailRecipients(doc,recipients) {
+  emailDocument = {...doc,recipients};
+  orderEmailRecipient.replaceChildren(...recipients.map((item,index)=>new Option(
+    emailPurposeLabels[item.purpose]+' · '+item.address,String(index)
+  )));
+  orderEmailRecipient.value = String(recipients.indexOf(preferredContactEmail(recipients)));
+  refreshOrderEmailTarget();
+}
 
 restoreAdminSession();
 })();
