@@ -546,10 +546,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="dialoghead"><h2 id="paymentTermTitle">Nova condição de pagamento</h2><button type="button" id="closePaymentTerm" aria-label="Fechar condição de pagamento">✕</button></div>
 <form id="paymentTermForm">
 <div class="order-fields">
-<label class="field">Nome da condição<input name="name" maxlength="100" required placeholder="Ex. 30/60/90 dias"></label>
+<label class="field">Dias<input name="days" required maxlength="150" placeholder="7,10,20" aria-describedby="paymentDaysHelp"><small id="paymentDaysHelp">Separe os números por vírgula. Use 0 para vencer no dia da emissão.</small></label>
 <label class="field">Tipo<select name="kind" required><option value="pix">Pix</option><option value="prazo">A prazo</option><option value="avista">À vista</option></select></label>
-<label class="field order-full">Dias para vencimento<input name="days" required maxlength="150" placeholder="Ex. 30, 60, 90" aria-describedby="paymentDaysHelp"><small id="paymentDaysHelp">Separe os prazos por vírgula. Use 0 para vencimento no dia da emissão.</small></label>
 </div>
+<div id="paymentTermPreview" aria-live="polite"></div>
 <p class="error" id="paymentTermError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelPaymentTerm">Cancelar</button><button type="submit" id="savePaymentTerm" class="primary">Salvar condição</button></div>
 </form>
@@ -4841,6 +4841,11 @@ function parsePaymentDays(text,kind) {
   return days;
 }
 
+function paymentTermName(kind,days) {
+  if (days.length===1 && days[0]===0) return kind==='pix'?'Pix à vista':'À vista';
+  return paymentKinds[kind]+' · '+days.join(',')+(days.length===1 && days[0]===1?' dia':' dias');
+}
+
 function calculatePaymentDates(days,now=new Date()) {
   const parts = Object.fromEntries(orderDate.formatToParts(now).map(({type,value})=>[type,value]));
   const base = Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day));
@@ -4858,7 +4863,8 @@ function paymentDatesMarkup(entries,caption) {
 function renderPaymentTerms(selected=paymentPicker.value) {
   const ordered = [...paymentTerms].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   paymentPicker.replaceChildren(new Option('Selecione a condição',''),...ordered.map(term=>
-    new Option(term.name+' · '+term.days.map(paymentDayLabel).join(' / '),term.id)));
+    new Option(term.name===paymentTermName(term.kind,term.days)?term.name:
+      term.name+' · '+term.days.map(paymentDayLabel).join(' / '),term.id)));
   paymentPicker.value = ordered.some(term=>term.id===selected)?selected:'';
   showPaymentPreview();
   if (!paymentTermRows.isConnected) return;
@@ -4904,10 +4910,19 @@ function refreshPaymentTerms() {
   return loadingPaymentTerms;
 }
 
+function previewPaymentTermDates() {
+  const fields = paymentTermForm.elements;
+  const days = parsePaymentDays(fields.days.value,fields.kind.value);
+  orderElement('paymentTermPreview').innerHTML = days ?
+    paymentDatesMarkup(calculatePaymentDates(days),'Vencimentos se o pedido for emitido hoje') : '';
+}
+
 function updatePaymentTermKind() {
   const fields = paymentTermForm.elements;
   fields.days.readOnly = fields.kind.value==='avista';
   if (fields.days.readOnly) fields.days.value = '0';
+  if (fields.kind.value==='prazo' && fields.days.value.trim()==='0') fields.days.value = '';
+  previewPaymentTermDates();
 }
 
 function openPaymentTerm(fromOrder,term) {
@@ -4915,35 +4930,47 @@ function openPaymentTerm(fromOrder,term) {
   editingPaymentTerm = term;
   paymentTermForm.reset();
   const fields = paymentTermForm.elements;
-  fields.name.value = term?.name || '';
   fields.kind.value = term?.kind || 'pix';
-  fields.days.value = term?.days.join(', ') || '0';
+  fields.days.value = term?.days.join(',') || '';
   updatePaymentTermKind();
   orderElement('paymentTermTitle').textContent = term?'Editar condição de pagamento':'Nova condição de pagamento';
   orderElement('savePaymentTerm').textContent = fromOrder?'Salvar e usar no pedido':'Salvar condição';
   orderElement('paymentTermError').textContent = '';
   paymentTermDialog.showModal();
-  fields.name.focus();
+  (fields.days.readOnly?fields.kind:fields.days).focus();
 }
 
-paymentTermForm.elements.kind.addEventListener('change',updatePaymentTermKind);
+paymentTermForm.elements.kind.addEventListener('change',()=>{
+  orderElement('paymentTermError').textContent = '';
+  updatePaymentTermKind();
+});
+paymentTermForm.elements.days.addEventListener('input',()=>{
+  orderElement('paymentTermError').textContent = '';
+  previewPaymentTermDates();
+});
 paymentTermForm.addEventListener('submit',async event=>{
   event.preventDefault();
   if (savingPaymentTerm) return;
   const fields = paymentTermForm.elements;
   const kind = fields.kind.value;
-  const body = {name:fields.name.value.trim(),kind,days:parsePaymentDays(fields.days.value,kind)};
+  const days = parsePaymentDays(fields.days.value,kind);
   const error = orderElement('paymentTermError');
-  if (!body.name || !body.days) {
-    error.textContent = 'Informe o nome e prazos distintos de 0 a 3650 dias. Em “A prazo”, pelo menos um prazo deve ser maior que zero.';
+  if (!days) {
+    error.textContent = kind==='prazo' && /^0+$/.test(fields.days.value.trim()) ?
+      'Para “A prazo”, informe pelo menos um número maior que zero.' :
+      'Digite os dias sem repetir, separados por vírgula. Exemplo: 7,10,20.';
     return;
   }
+  const body = {name:paymentTermName(kind,days),kind,days};
   const submit = orderElement('savePaymentTerm');
   savingPaymentTerm = submit.disabled = true;
   error.textContent = '';
   try {
     if (loadingPaymentTerms) await loadingPaymentTerms;
-    const [term] = editingPaymentTerm
+    const matching = paymentTerms.find(term=>term.id!==editingPaymentTerm?.id && term.kind===kind &&
+      term.days.length===days.length && term.days.every((day,index)=>day===days[index]));
+    if (editingPaymentTerm && matching) throw new Error('Já existe uma condição desse tipo com os mesmos dias.');
+    const [term] = matching ? [matching] : editingPaymentTerm
       ? await paymentTermRequest({id:'eq.'+editingPaymentTerm.id},{method:'PATCH',body})
       : await paymentTermRequest({},{method:'POST',body});
     if (!term) throw new Error('Não foi possível salvar a condição.');
