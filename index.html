@@ -438,6 +438,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" data-view="stock" aria-current="true">Estoque e lotes</button>
 <button type="button" data-view="purchase">Compra de ovinos vivos</button>
 <button type="button" data-view="cadastros">Cadastros</button>
+<button type="button" data-view="products">Produtos</button>
 <button type="button" data-view="orders">Pedidos de venda</button>
 <button type="button" data-view="sales">Vendas</button>
 <button type="button" data-view="representatives">Representantes</button>
@@ -478,7 +479,6 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <section class="panel" id="cadastros" hidden>
 <div class="panelhead registry-switch" role="group" aria-label="Tipos de cadastro">
 <button type="button" id="showPeopleRegistry" aria-pressed="true">Clientes e fornecedores</button>
-<button type="button" id="showProductsRegistry" aria-pressed="false">Produtos</button>
 <button type="button" id="showPaymentRegistry" aria-pressed="false">Condições de pagamento</button>
 </div>
 <div id="peopleRegistry"><section class="registrySection"><div class="panelhead"><h2>Fornecedores de ovinos</h2></div>
@@ -489,17 +489,17 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="filter"><input type="search" id="customerQuery" aria-label="Buscar clientes" placeholder="Buscar cliente por nome, documento ou telefone"></div>
 <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="customerRows"></tbody></table></div></section>
 </div>
-<section class="registrySection" id="productsRegistry" aria-labelledby="productsTitle" hidden>
-<div class="panelhead order-toolbar"><h2 id="productsTitle">Produtos</h2><button type="button" id="newCatalogProduct" class="primary">+ Novo produto</button></div>
-<div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
-<p id="productCatalogStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
-</section>
 <section id="paymentRegistry" class="registrySection" aria-labelledby="paymentRegistryTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="paymentRegistryTitle">Condições de pagamento</h2><button type="button" id="newRegistryPayment" class="primary">+ Nova condição</button></div>
 <p id="paymentRegistryStatus" class="order-message" role="status"></p>
 <div class="tablewrap"><table class="order-table"><thead><tr><th>Condição</th><th>Tipo</th><th>Dias</th><th>Ação</th></tr></thead><tbody id="paymentRegistryRows"></tbody></table></div>
 </section>
+</section>
+<section class="panel" id="productsRegistry" aria-labelledby="productsTitle" hidden>
+<div class="panelhead order-toolbar"><h2 id="productsTitle">Catálogo de produtos</h2><button type="button" id="newCatalogProduct" class="primary">+ Novo produto</button></div>
+<div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
+<p id="productCatalogStatus" class="order-message" role="status"></p>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
 </section>
 <section id="sales" hidden>
 <div class="salesTotals" id="salesTotals" aria-label="Resumo financeiro das vendas" role="group"></div>
@@ -554,6 +554,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" data-representative-view="orders" aria-current="true">Pedidos de venda</button>
 <button type="button" data-representative-view="sales" aria-current="false">Vendas</button>
 <button type="button" data-representative-view="clients" aria-current="false">Cadastros</button>
+<button type="button" data-representative-view="products" aria-current="false">Produtos</button>
 </nav>
 </aside>
 <main class="main"><div class="top"><span>Portal do representante</span><button id="representativeLogout" class="redirect" type="button">Sair</button></div>
@@ -564,18 +565,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="tablewrap" tabindex="0" role="region" aria-label="Vendas do representante"><table class="order-table"><thead><tr><th>Nota / Data</th><th>Cliente</th><th class="order-items-heading">Produtos e quantidades</th><th class="num">Total</th><th>Ação</th></tr></thead><tbody id="representativeSalesRows"></tbody></table></div>
 <div class="footer" id="representativeSalesMoreBar" hidden><button type="button" id="representativeSalesMore">Carregar mais vendas</button></div>
 </section>
-<section id="representativeRegistry" class="panel" aria-label="Cadastros" hidden>
-<div class="panelhead registry-switch" role="group" aria-label="Tipos de cadastro">
-<button type="button" id="showRepresentativeClients" aria-pressed="true">Clientes</button>
-<button type="button" id="showRepresentativeProducts" aria-pressed="false">Produtos</button>
-</div>
-<section id="representativeClients" class="registrySection" aria-labelledby="representativeClientsTitle">
+<section id="representativeClients" class="panel" aria-labelledby="representativeClientsTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="representativeClientsTitle">Clientes</h2><button type="button" id="newRepresentativeClient" class="primary">+ Cadastrar cliente</button></div>
 <div class="filter"><input id="representativeClientSearch" type="search" aria-label="Buscar clientes" placeholder="Nome, documento ou telefone"></div>
 <p id="representativeClientsStatus" class="order-message" role="status"></p>
 <div class="tablewrap"><table class="order-table"><thead><tr><th>Cliente</th><th>CPF ou CNPJ</th><th>Contato</th><th>Ação</th></tr></thead><tbody id="representativeClientsRows"></tbody></table></div>
-</section>
-<div id="representativeProductsHost"></div>
 </section>
 </div></main>
 </section>
@@ -3189,30 +3183,30 @@ $('form').addEventListener('submit',event=>{
   $('dialog').close();
   if (liveLot) openForm('settlement',liveLot.purchaseId);
 });
-const registrySections = {people:['peopleRegistry','showPeopleRegistry'],products:['productsRegistry','showProductsRegistry'],
-  payment:['paymentRegistry','showPaymentRegistry']};
+const registrySections = {people:['peopleRegistry','showPeopleRegistry'],payment:['paymentRegistry','showPaymentRegistry']};
 function showRegistrySection(section) {
   for (const [key,[panel,button]] of Object.entries(registrySections)) {
     $(panel).hidden = key!==section;
     $(button).setAttribute('aria-pressed',String(key===section));
   }
   $('newRegistry').hidden = section!=='people';
-  if (section==='products') void refreshProductCatalog().catch(()=>{});
   if (section==='payment') void refreshPaymentTerms();
 }
 for (const [section,[,button]] of Object.entries(registrySections)) {
   $(button).addEventListener('click',()=>showRegistrySection(section));
 }
 function showView(view) {
-  for (const section of ['stock','purchase','cadastros','sales','expenses','orders','representatives']) $(section).hidden = section!==view;
+  const activeSection = view==='products'?'productsRegistry':view;
+  for (const section of ['stock','purchase','cadastros','productsRegistry','sales','expenses','orders','representatives']) $(section).hidden = section!==activeSection;
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
   $('newRegistry').hidden = view!=='cadastros' || $('peopleRegistry').hidden;
-  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Controle de acesso'}[view];
+  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',products:'Produtos',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Controle de acesso'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
-    cadastros:'Gerencie clientes, fornecedores e o catálogo de produtos.',
+    cadastros:'Gerencie clientes, fornecedores e condições de pagamento.',
+    products:'Cadastre produtos e mantenha o catálogo de vendas atualizado.',
     orders:'Acompanhe os pedidos de todos os representantes e gere as notas de venda.',
     sales:'Contas a receber e histórico de vendas.',
     representatives:'Cadastre acessos para os representantes comerciais.',
@@ -3220,7 +3214,7 @@ function showView(view) {
   }[view];
   if (view==='sales') renderStockSales();
   if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
-  if (view==='cadastros' && !$('productsRegistry').hidden) void refreshProductCatalog().catch(()=>{});
+  if (view==='products') void refreshProductCatalog().catch(()=>{});
   if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
   if (view==='orders') void loadOrders();
   if (view==='expenses') renderExpenses();
@@ -3506,10 +3500,7 @@ function showBuyerSyncError() {
 void refreshAdminBuyers().catch(showBuyerSyncError);
 function openAdminSectionFromLink() {
   if (location.hash==='#pedidos') showView('orders');
-  if (location.hash==='#produtos') {
-    showView('cadastros');
-    showRegistrySection('products');
-  }
+  if (location.hash==='#produtos') showView('products');
 }
 window.addEventListener('hashchange',openAdminSectionFromLink);
 openAdminSectionFromLink();
@@ -3561,7 +3552,7 @@ function enterApplication(session) {
   } else {
     const orders = document.getElementById('orders');
     document.getElementById('representativeOrders').append(orders);
-    document.getElementById('representativeProductsHost').append(document.getElementById('productsRegistry'));
+    document.getElementById('representativeClients').after(document.getElementById('productsRegistry'));
     document.getElementById('newCatalogProduct').hidden = true;
     document.getElementById('catalogProductActionsHeading').hidden = true;
     document.getElementById('ovinoApp').remove();
@@ -3569,7 +3560,11 @@ function enterApplication(session) {
     document.getElementById('registerProductFromOrder').hidden = true;
     document.getElementById('newPaymentFromOrder').hidden = true;
     document.getElementById('representativeApp').hidden = false;
-    showRepresentativeView('orders');
+    showRepresentativeView(location.hash==='#produtos'?'products':'orders');
+    window.addEventListener('hashchange',()=>{
+      if (location.hash==='#produtos') showRepresentativeView('products');
+      if (location.hash==='#pedidos') showRepresentativeView('orders');
+    });
   }
 }
 
@@ -5300,7 +5295,8 @@ function showRepresentativeView(view) {
   if (activeSession?.role!=='representative') return;
   const sections = {orders:['orders','Pedidos de venda','Emita pedidos e acompanhe a situação dos seus registros.'],
     sales:['representativeSales','Vendas','Consulte as notas de venda geradas a partir dos seus pedidos.'],
-    clients:['representativeRegistry','Cadastros','Cadastre clientes e consulte os produtos disponíveis.']};
+    clients:['representativeClients','Cadastros','Consulte e cadastre clientes.'],
+    products:['productsRegistry','Produtos','Consulte o catálogo por código ou descrição.']};
   const [section,title,description] = sections[view];
   for (const [id] of Object.values(sections)) orderElement(id).hidden = id!==section;
   orderElement('representativePageTitle').textContent = title;
@@ -5310,19 +5306,9 @@ function showRepresentativeView(view) {
   }
   if (view==='orders') void loadOrders();
   if (view==='sales') void loadRepresentativeSales();
-  if (view==='clients') showRepresentativeRegistry(!orderElement('productsRegistry').hidden);
+  if (view==='clients') void loadRepresentativeClients();
+  if (view==='products') void refreshProductCatalog().catch(()=>{});
 }
-
-function showRepresentativeRegistry(showProducts) {
-  orderElement('representativeClients').hidden = showProducts;
-  orderElement('productsRegistry').hidden = !showProducts;
-  orderElement('showRepresentativeClients').setAttribute('aria-pressed',String(!showProducts));
-  orderElement('showRepresentativeProducts').setAttribute('aria-pressed',String(showProducts));
-  if (showProducts) void refreshProductCatalog().catch(()=>{});
-  else void loadRepresentativeClients();
-}
-orderElement('showRepresentativeClients').addEventListener('click',()=>showRepresentativeRegistry(false));
-orderElement('showRepresentativeProducts').addEventListener('click',()=>showRepresentativeRegistry(true));
 
 async function loadRepresentativeSales(append=false) {
   if (activeSession?.role!=='representative') return;
