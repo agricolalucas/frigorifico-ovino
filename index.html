@@ -386,6 +386,14 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .adminLoginCard .brand.frigovino-brand{align-items:center;padding:0;margin-bottom:16px}
 .adminLoginCard .frigovino-logo{width:125px}
 @media(max-width:730px){.sidebar .brand.frigovino-brand{flex-direction:row;align-items:center;gap:10px}.sidebar .frigovino-logo{width:85px}}
+.order-panel .order-table{min-width:760px}
+.order-items-heading{min-width:180px;width:25%}
+.order-items-summary{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.order-items-summary li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;line-height:1.3}
+.order-items-summary li span{overflow-wrap:anywhere}
+.order-items-summary li strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+#salesOrderEditNotice{margin:0 0 10px;padding:8px 10px;border-radius:6px;background:#f2f5ed;font-size:13px}
+#salesOrderEditNotice:empty{display:none}
 </style>
 </head>
 <body>
@@ -503,7 +511,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table">
-<thead><tr><th>Pedido / Data</th><th>Comprador</th><th>Entrega</th><th class="num">Total</th><th>Situação</th><th>Ações</th></tr></thead>
+<thead><tr><th>Pedido / Data</th><th>Comprador</th><th class="order-items-heading">Produtos e quantidades</th><th>Entrega</th><th class="num">Total</th><th>Situação</th><th>Ações</th></tr></thead>
 <tbody id="ordersList"></tbody></table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
@@ -520,6 +528,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <dialog id="salesOrderDialog" class="wide" aria-labelledby="salesOrderTitle">
 <div class="dialoghead"><h2 id="salesOrderTitle">Novo pedido de venda</h2><button type="button" id="closeSalesOrder" aria-label="Fechar">✕</button></div>
 <form id="salesOrderForm">
+<p id="salesOrderEditNotice" role="status"></p>
 <fieldset><legend>Cliente e entrega</legend><div class="order-fields">
 <div class="buyer-picker" id="buyerPicker">
 <div class="order-toolbar buyer-heading"><label class="field" for="orderBuyerInput">Cliente</label><button type="button" id="registerBuyerFromOrder">+ Cadastrar cliente</button></div>
@@ -3590,6 +3599,7 @@ let loadedOrders = [];
 let ordersLoadId = 0;
 let ordersLoading = false;
 let selectedOrder;
+let editingSalesOrder;
 let selectedOrderIsNote = false;
 let pendingOrderId;
 let savingOrder = false;
@@ -3624,10 +3634,11 @@ function renderOrders() {
   list.innerHTML = loadedOrders.map(order=>'<tr><td><strong>'+orderNumber(order)+
     '</strong><small>'+orderDate.format(new Date(order.created_at))+'</small></td><td><strong>'+
     orderEsc(order.buyer)+'</strong>'+(activeSession.role==='admin' ? '<small>Registrado por '+orderEsc(order.representative)+'</small>' : '')+
-    '</td><td>'+orderDay(order.delivery)+'</td><td class="num"><strong>'+orderMoney.format(order.total)+
+    '</td><td>'+renderOrderProducts(order.items)+'</td><td>'+orderDay(order.delivery)+'</td><td class="num"><strong>'+orderMoney.format(order.total)+
     '</strong></td><td><span class="badge '+(order.issued_at?'ok':'')+'">'+
     (order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td><div class="order-actions"><button type="button" data-order-view="'+order.id+
-    '">Ver pedido</button>'+(activeSession.role==='admin' && order.issued_at ?
+    '">Ver pedido</button>'+(canEditOrder(order)?'<button type="button" data-order-edit="'+order.id+'">Editar</button>':'')+
+    (activeSession.role==='admin' && order.issued_at ?
     '<button type="button" data-order-note="'+order.id+'">Ver nota de venda</button>' : '')+'</div></td></tr>').join('');
 }
 
@@ -3700,7 +3711,9 @@ async function saveSalesOrder(event) {
   const message = orderElement('salesOrderError');
   const values = new FormData(orderForm);
   const body = Object.fromEntries(['address','payment_id','delivery','notes'].map(name=>[name,values.get(name).trim()]));
-  body.id = pendingOrderId;
+  const editing = editingSalesOrder;
+  if (!editing) body.id = pendingOrderId;
+  if (editing && body.payment_id==='legacy') delete body.payment_id;
   if (!selectedBuyer || buyerInput.value!==selectedBuyer.name) {
     message.textContent = 'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
     buyerInput.focus();
@@ -3710,7 +3723,7 @@ async function saveSalesOrder(event) {
   body.buyer_id = selectedBuyer.id;
   body.delivery ||= null;
   const unselected = Array.from(orderItems.rows).find(row=>!selectionForOrderRow.has(row));
-  if (unselected || !body.payment_id) {
+  if (unselected || (!body.payment_id && !(editing && values.get('payment_id')==='legacy'))) {
     message.textContent = unselected?'Selecione um produto cadastrado em cada item do pedido.':'Confira a condição de pagamento.';
     if (unselected) {
       unselected.querySelector('[name=product]').focus();
@@ -3718,15 +3731,22 @@ async function saveSalesOrder(event) {
     }
     return;
   }
-  body.items = Array.from(orderItems.rows,row=>({
-    product_id:selectionForOrderRow.get(row).id,
-    qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber
-  }));
+  body.items = Array.from(orderItems.rows,row=>{
+    const selected = selectionForOrderRow.get(row);
+    return {...(selected.legacy || {product_id:selected.id}),
+      qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber};
+  });
   savingOrder = true;
   disableOrderForm(true);
   message.textContent = '';
   try {
-    const [order] = await orderRequest({}, {method:'POST',body});
+    const [order] = editing ?
+      await orderRequest({id:'eq.'+editing.id,revision:'eq.'+editing.revision},{method:'PATCH',body}) :
+      await orderRequest({}, {method:'POST',body});
+    if (!order) {
+      void loadOrders();
+      throw new Error('O pedido mudou desde que foi aberto. Reabra o pedido para consultar a versão atual e editar.');
+    }
     orderDialog.close();
     showOrderDetail(order,'order');
     void loadOrders();
@@ -3739,8 +3759,9 @@ async function saveSalesOrder(event) {
 }
 
 function showOrderDetail(order,documentType) {
-  selectedOrder = order;
   const note = documentType==='note';
+  if (note && order.note_snapshot) order = order.note_snapshot;
+  selectedOrder = order;
   selectedOrderIsNote = note;
   orderElement('orderDetailTitle').textContent = note ? 'Nota de venda '+orderNumber(order,'NV') : 'Pedido de venda '+orderNumber(order);
   orderElement('orderDetailError').textContent = '';
@@ -3771,9 +3792,9 @@ orderElement('issueSalesNote').addEventListener('click',async event=>{
   const id = selectedOrder.id;
   button.disabled = true;
   try {
-    let [order] = await orderRequest({id:'eq.'+id,issued_at:'is.null'},{method:'PATCH',body:{issued_at:new Date().toISOString()}});
+    let [order] = await orderRequest({id:'eq.'+id,issued_at:'is.null',revision:'eq.'+selectedOrder.revision},{method:'PATCH',body:{issued_at:new Date().toISOString()}});
     if (!order) [order] = await orderRequest({id:'eq.'+id});
-    if (!order?.issued_at) throw new Error('Não foi possível gerar a nota de venda.');
+    if (!order?.issued_at) throw new Error('O pedido foi alterado. Reabra-o para conferir os dados antes de gerar a nota.');
     if (detailDialog.open && selectedOrder.id===id) showOrderDetail(order,'note');
     void loadOrders();
   } catch (error) {
@@ -4137,20 +4158,17 @@ orderElement('closeOrderEmail').addEventListener('click',()=>orderEmailDialog.cl
 orderEmailDialog.addEventListener('close',()=>{emailDocument = undefined;});
 
 orderElement('ordersList').addEventListener('click',event=>{
-  const button = event.target.closest('[data-order-view],[data-order-note]');
+  const button = event.target.closest('[data-order-view],[data-order-note],[data-order-edit]');
   if (!button) return;
-  const order = loadedOrders.find(item=>item.id===(button.dataset.orderNote || button.dataset.orderView));
-  if (order) showOrderDetail(order,button.dataset.orderNote ? 'note' : 'order');
+  const order = loadedOrders.find(item=>item.id===(button.dataset.orderNote || button.dataset.orderView || button.dataset.orderEdit));
+  if (!order) return;
+  if (button.dataset.orderEdit) void openOrderEditor(order);
+  else showOrderDetail(order,button.dataset.orderNote ? 'note' : 'order');
 });
 orderElement('newSalesOrder').addEventListener('click',()=>{
-  selectedBuyer = undefined;
-  closeBuyerChoices();
-  orderForm.reset();
-  orderElement('buyerSearchStatus').textContent = '';
-  orderItems.replaceChildren();
-  orderElement('salesOrderError').textContent = '';
+  prepareOrderForm();
+  orderElement('saveSalesOrder').disabled = false;
   pendingOrderId = crypto.randomUUID();
-  renderPaymentTerms('');
   void refreshPaymentTerms();
   void refreshProductCatalog().catch(()=>{
     if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Feche e abra o pedido para tentar novamente.';
@@ -4862,10 +4880,14 @@ function paymentDatesMarkup(entries,caption) {
 
 function renderPaymentTerms(selected=paymentPicker.value) {
   const ordered = [...paymentTerms].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
-  paymentPicker.replaceChildren(new Option('Selecione a condição',''),...ordered.map(term=>
-    new Option(term.name===paymentTermName(term.kind,term.days)?term.name:
-      term.name+' · '+term.days.map(paymentDayLabel).join(' / '),term.id)));
-  paymentPicker.value = ordered.some(term=>term.id===selected)?selected:'';
+  const options = [new Option('Selecione a condição','')];
+  if (editingSalesOrder && !editingSalesOrder.payment_id && editingSalesOrder.payment) {
+    options.push(new Option('Manter condição registrada · '+editingSalesOrder.payment,'legacy'));
+  }
+  options.push(...ordered.map(term=>new Option(term.name===paymentTermName(term.kind,term.days)?term.name:
+    term.name+' · '+term.days.map(paymentDayLabel).join(' / '),term.id)));
+  paymentPicker.replaceChildren(...options);
+  paymentPicker.value = options.some(option=>option.value===selected)?selected:'';
   showPaymentPreview();
   if (!paymentTermRows.isConnected) return;
   paymentTermRows.innerHTML = ordered.map(term=>'<tr><td><strong>'+orderEsc(term.name)+'</strong></td><td>'+
@@ -4876,8 +4898,9 @@ function renderPaymentTerms(selected=paymentPicker.value) {
 
 function showPaymentPreview() {
   const selected = paymentTerms.find(term=>term.id===paymentPicker.value);
-  orderElement('orderPaymentPreview').innerHTML = selected ?
-    paymentDatesMarkup(calculatePaymentDates(selected.days),'Vencimentos previstos a partir da emissão') : '';
+  const dates = selected && (editingSalesOrder?.payment_id===selected.id ?
+    editingSalesOrder.payment_schedule : calculatePaymentDates(selected.days,editingSalesOrder ? new Date(editingSalesOrder.created_at) : new Date()));
+  orderElement('orderPaymentPreview').innerHTML = paymentDatesMarkup(dates,'Vencimentos previstos a partir da emissão');
 }
 
 function refreshPaymentTerms() {
@@ -4914,7 +4937,7 @@ function previewPaymentTermDates() {
   const fields = paymentTermForm.elements;
   const days = parsePaymentDays(fields.days.value,fields.kind.value);
   orderElement('paymentTermPreview').innerHTML = days ?
-    paymentDatesMarkup(calculatePaymentDates(days),'Vencimentos se o pedido for emitido hoje') : '';
+    paymentDatesMarkup(calculatePaymentDates(days,editingSalesOrder ? new Date(editingSalesOrder.created_at) : new Date()),'Vencimentos a partir da emissão') : '';
 }
 
 function updatePaymentTermKind() {
@@ -4999,6 +5022,74 @@ paymentTermRows.addEventListener('click',event=>{
   const term = paymentTerms.find(item=>item.id===edit.dataset.editPaymentTerm);
   if (term) openPaymentTerm(false,term);
 });
+
+function canEditOrder(order) {
+  return activeSession.role==='admin' || (activeSession.role==='representative' && !order.issued_at);
+}
+
+function renderOrderProducts(items) {
+  if (!items?.length) return '—';
+  return '<ul class="order-items-summary">'+items.map(item=>
+    '<li><span>'+orderEsc(item.product)+'</span><strong>'+orderEsc(orderQty.format(item.qty)+' '+item.unit)+'</strong></li>'
+  ).join('')+'</ul>';
+}
+
+function prepareOrderForm(order) {
+  editingSalesOrder = order;
+  selectedBuyer = undefined;
+  closeBuyerChoices();
+  orderForm.reset();
+  orderElement('buyerSearchStatus').textContent = '';
+  orderItems.replaceChildren();
+  orderElement('salesOrderError').textContent = '';
+  orderElement('salesOrderTitle').textContent = order?'Editar pedido '+orderNumber(order):'Novo pedido de venda';
+  orderElement('saveSalesOrder').textContent = order?'Salvar alterações':'Emitir pedido';
+  orderElement('salesOrderEditNotice').textContent = order?.issued_at ?
+    'A nota já emitida mantém os dados originais. Estas alterações valem para o pedido.' : '';
+  renderPaymentTerms(order?.payment_id || (order ? 'legacy' : ''));
+}
+
+async function openOrderEditor(order) {
+  if (!canEditOrder(order) || savingOrder || orderDialog.open) return;
+  prepareOrderForm(order);
+  const fields = orderForm.elements;
+  fields.address.value = order.address || '';
+  fields.delivery.value = order.delivery || '';
+  fields.notes.value = order.notes || '';
+  if (order.buyer_id) selectOrderBuyer({id:order.buyer_id,name:order.buyer});
+  else buyerInput.value = order.buyer || '';
+  for (const item of order.items || []) {
+    const input = addOrderItem();
+    const row = input.closest('tr');
+    input.value = item.product;
+    row.querySelector('[name=code]').value = item.code || '';
+    row.querySelector('[name=unit]').value = item.unit;
+    row.querySelector('[name=qty]').value = item.qty;
+    row.querySelector('[name=price]').value = item.price;
+    if (item.product_id) selectionForOrderRow.set(row,{id:item.product_id,name:item.product,code:item.code,unit:item.unit});
+    else if (item.product && ['kg','un','cx'].includes(item.unit)) selectionForOrderRow.set(row,{legacy:item});
+  }
+  if (!orderItems.rows.length) addOrderItem();
+  updateOrderTotal();
+  const button = orderElement('saveSalesOrder');
+  button.disabled = true;
+  orderDialog.showModal();
+  try {
+    await Promise.allSettled([refreshPaymentTerms(),refreshProductCatalog()]);
+    if (!orderDialog.open || editingSalesOrder!==order) return;
+    for (const row of orderItems.rows) {
+      if (selectionForOrderRow.has(row)) continue;
+      const name = row.querySelector('[name=product]').value;
+      const code = row.querySelector('[name=code]').value;
+      const match = catalogProducts.find(product=>code?product.code===code:
+        buyerSearchKey(product.name)===buyerSearchKey(name) && product.unit===row.querySelector('[name=unit]').value);
+      if (match) chooseCatalogProduct(row,match);
+    }
+    if (!paymentPicker.value) renderPaymentTerms(order.payment_id || 'legacy');
+  } finally {
+    if (editingSalesOrder===order) button.disabled = false;
+  }
+}
 
 restoreAdminSession();
 })();
