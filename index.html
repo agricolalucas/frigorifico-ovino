@@ -330,6 +330,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-entry td{vertical-align:top}
 #productCatalogError:empty{display:none}
 #productCodeHelp{font-weight:400;color:var(--muted)}
+.registry-switch{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.registry-switch [aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.buyer-heading{margin-bottom:4px}.buyer-heading button{padding:3px 8px;font-size:12px;color:var(--green)}
+#productsRegistry,#peopleRegistry{min-width:0}
 </style>
 </head>
 <body>
@@ -389,14 +393,19 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <section class="panel"><div class="panelhead"><h2>Lotes de ovinos vivos</h2></div><div class="tablewrap"><table><thead><tr><th>Fornecedor / Nota</th><th>Lote</th><th class="num">Peso recebido</th><th class="num">Recebidos</th><th class="num">Abatidos</th><th class="num">Aguardando abate</th><th>Baias / Destino</th><th>Ação</th></tr></thead><tbody id="liveLots"></tbody></table></div></section>
 </section>
 <section class="panel" id="cadastros" hidden>
-<section class="registrySection"><div class="panelhead"><h2>Fornecedores de ovinos</h2></div>
+<div class="panelhead registry-switch" role="group" aria-label="Tipos de cadastro">
+<button type="button" id="showPeopleRegistry" aria-pressed="true">Clientes e fornecedores</button>
+<button type="button" id="showProductsRegistry" aria-pressed="false">Produtos</button>
+</div>
+<div id="peopleRegistry"><section class="registrySection"><div class="panelhead"><h2>Fornecedores de ovinos</h2></div>
 <div class="filter"><input id="supplierQuery" type="search" aria-label="Buscar fornecedores" placeholder="Buscar por nome, CPF, CNPJ ou fazenda"></div>
 <div class="tablewrap"><table><thead><tr><th>Fornecedor</th><th>CPF/CNPJ</th><th>Inscrição estadual</th><th>Município/UF</th><th>Fazendas de origem</th><th>Ação</th></tr></thead><tbody id="supplierRows"></tbody></table></div>
 </section>
 <section class="registrySection"><div class="panelhead"><h2>Clientes</h2></div>
 <div class="filter"><input type="search" id="customerQuery" aria-label="Buscar clientes" placeholder="Buscar cliente por nome, documento ou telefone"></div>
 <div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="customerRows"></tbody></table></div></section>
-<section class="registrySection" aria-labelledby="productsTitle">
+</div>
+<section class="registrySection" id="productsRegistry" aria-labelledby="productsTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="productsTitle">Produtos</h2><button type="button" id="newCatalogProduct" class="primary">+ Novo produto</button></div>
 <div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
 <p id="productCatalogStatus" class="order-message" role="status"></p>
@@ -455,7 +464,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <form id="salesOrderForm">
 <fieldset><legend>Comprador e entrega</legend><div class="order-fields">
 <div class="buyer-picker" id="buyerPicker">
-<label class="field" for="orderBuyerInput">Comprador</label>
+<div class="order-toolbar buyer-heading"><label class="field" for="orderBuyerInput">Comprador</label><button type="button" id="registerBuyerFromOrder">+ Cadastrar cliente</button></div>
 <input name="buyer" id="orderBuyerInput" required maxlength="160" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="buyerChoices" aria-expanded="false" aria-describedby="buyerSearchStatus" placeholder="Digite o nome do comprador" style="width:100%">
 <div class="buyer-options" id="buyerChoices" role="listbox" aria-label="Compradores cadastrados" hidden></div>
 <span id="buyerSearchStatus" role="status"></span>
@@ -467,7 +476,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </div></fieldset>
 <fieldset><legend>Produtos</legend>
 <div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th>Quantidade</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
-<div class="order-toolbar order-total"><button type="button" id="addSalesOrderItem">+ Adicionar item</button><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
+<div class="order-toolbar order-total"><div class="actions"><button type="button" id="addSalesOrderItem">+ Adicionar item</button><button type="button" id="registerProductFromOrder">+ Cadastrar produto</button></div><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
 </fieldset>
 <label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
 <p class="error" id="salesOrderError" role="alert"></p>
@@ -2994,23 +3003,33 @@ $('form').addEventListener('submit',event=>{
   $('dialog').close();
   if (liveLot) openForm('settlement',liveLot.purchaseId);
 });
+function showRegistryProducts(show) {
+  $('peopleRegistry').hidden = show;
+  $('productsRegistry').hidden = !show;
+  $('showPeopleRegistry').setAttribute('aria-pressed',String(!show));
+  $('showProductsRegistry').setAttribute('aria-pressed',String(show));
+  $('newRegistry').hidden = show;
+  if (show) void refreshProductCatalog().catch(()=>{});
+}
+$('showPeopleRegistry').addEventListener('click',()=>showRegistryProducts(false));
+$('showProductsRegistry').addEventListener('click',()=>showRegistryProducts(true));
 function showView(view) {
   for (const section of ['stock','purchase','cadastros','sales','expenses','orders']) $(section).hidden = section!==view;
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
-  $('newRegistry').hidden = view!=='cadastros';
+  $('newRegistry').hidden = view!=='cadastros' || !$('productsRegistry').hidden;
   $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
-    cadastros:'Gerencie fornecedores, fazendas de origem e clientes.',
+    cadastros:'Gerencie clientes, fornecedores e o catálogo de produtos.',
     orders:'Emita pedidos e acompanhe as notas de venda.',
     sales:'Contas a receber e histórico de vendas.',
     expenses:'Registre notas de despesas e consulte os valores por período.'
   }[view];
   if (view==='sales') renderStockSales();
   if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
-  if (view==='cadastros') void refreshProductCatalog().catch(()=>{});
+  if (view==='cadastros' && !$('productsRegistry').hidden) void refreshProductCatalog().catch(()=>{});
   if (view==='orders') void loadOrders();
   if (view==='expenses') renderExpenses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
@@ -3291,6 +3310,13 @@ function showBuyerSyncError() {
 }
 
 void refreshAdminBuyers().catch(showBuyerSyncError);
+function openCatalogFromLink() {
+  if (location.hash!=='#produtos') return;
+  showView('cadastros');
+  showRegistryProducts(true);
+}
+window.addEventListener('hashchange',openCatalogFromLink);
+openCatalogFromLink();
 }
 
 const authConfig = {"url":"https://zueiatlyevcawqomkjht.supabase.co","publishableKey":"sb_publishable_exCio4AlsarFIhc8d_1mmw_ZrtXz2Ah"};
@@ -3815,6 +3841,10 @@ function useRegisteredOrderBuyer(buyer) {
   orderForm.elements.delivery.focus();
 }
 
+orderElement('registerBuyerFromOrder').addEventListener('click',()=>{
+  closeBuyerChoices();
+  openBuyerRegistryFromOrder(cleanBuyerName(buyerInput.value));
+});
 buyerInput.addEventListener('input',()=>{
   selectedBuyer = undefined;
   buyerInput.setCustomValidity('');
@@ -4017,10 +4047,10 @@ function orderProductPicker(row) {
     const value = productName(input.value);
     if (selectionForOrderRow.has(row)) return;
     try {
-      await catalogLoad;
+      if (catalogLoad || catalogProducts.length===0) await refreshProductCatalog();
       if (request!==searching) return;
     } catch {
-      if (request===searching) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Feche e abra o pedido para tentar novamente.';
+      if (request===searching) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
       return;
     }
     const matches = findCatalogProducts(value);
@@ -4047,6 +4077,7 @@ function orderProductPicker(row) {
   }
   productLookup.set(row,{close,show});
   input.addEventListener('focus',show);
+  input.addEventListener('click',()=>{if (choices.hidden) void show();});
   input.addEventListener('input',()=>{
     selectionForOrderRow.delete(row);
     row.querySelector('[name=code]').value = '';
@@ -4136,6 +4167,17 @@ for (const id of ['closeProductCatalog','cancelProductCatalog']) orderElement(id
   if (!savingCatalogProduct) productDialog.close();
 });
 orderElement('newCatalogProduct').addEventListener('click',()=>openProductCatalog());
+orderElement('registerProductFromOrder').addEventListener('click',()=>{
+  let row = [...orderItems.rows].find(item=>!selectionForOrderRow.has(item) && item.querySelector('[name=product]').value.trim());
+  row ||= [...orderItems.rows].find(item=>!selectionForOrderRow.has(item));
+  if (!row && orderItems.rows.length<50) {
+    addOrderItem();
+    row = orderItems.rows[orderItems.rows.length-1];
+  }
+  if (!row) return;
+  productLookup.get(row).close();
+  openProductCatalog({row,query:row.querySelector('[name=product]').value});
+});
 productListSearch.addEventListener('input',renderProductCatalog);
 productListRows.addEventListener('click',event=>{
   const edit = event.target.closest('[data-catalog-edit]');
