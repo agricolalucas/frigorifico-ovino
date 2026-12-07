@@ -8,7 +8,7 @@
 :root{font-family:Inter,system-ui,sans-serif;color:#172723;background:#f4f6f2;--green:#164a3b;--muted:#54645c;--line:#e0e7df;--light:#e6f2e9;--surface:#fff}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #74ad87;outline-offset:2px}button{border:1px solid var(--line);border-radius:9px;background:white;color:inherit;padding:10px 14px;font-weight:650}button:hover{background:#eef5ef}button.primary{background:#164a3b;color:white;border-color:#164a3b}button.primary:hover{background:#216450}.shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}.sidebar{background:#122d26;color:#eff8f3;padding:30px 19px;display:flex;flex-direction:column;gap:38px}.brand{display:flex;align-items:center;gap:12px;padding-left:5px}.brandmark{background:#c8e9ad;color:#15372b;border-radius:12px;width:40px;height:40px;display:grid;place-items:center;font-size:25px}.brand strong,.brand small{display:block}.brand small{color:#b0c8ba;font-size:13px;margin-top:3px}.sidebar nav{display:grid;gap:6px}.sidebar button{display:flex;gap:10px;align-items:center;background:transparent;text-align:left;border:0;color:#ceded5;font-size:15px}.sidebar button[aria-current=true]{color:#f3fff4;background:#285044}.sidebar button:hover{background:#285044}.sidebar .local{margin-top:auto;color:#b0c8ba;font-size:13px;line-height:1.55;padding:0 9px}.main{min-width:0}.top{display:flex;justify-content:space-between;align-items:center;padding:18px clamp(18px,4vw,48px);border-bottom:1px solid var(--line);font-size:14px;background:#fff}.body{padding:33px clamp(18px,4vw,48px) 40px;max-width:1510px;margin:auto}.heading,.panelhead,.actions,.filter{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:clamp(28px,4vw,43px);letter-spacing:-.055em;margin:0 0 8px;line-height:1.08}h2{font-size:20px;letter-spacing:-.025em;margin:0}p{color:var(--muted);margin:0;line-height:1.5}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:25px 0 20px}.card,.panel{border:1px solid var(--line);background:var(--surface);border-radius:15px}.card{padding:17px;min-width:0}.card label{display:block;font-weight:650;font-size:14px;color:var(--muted);margin:11px 0 4px}.card strong{font-size:30px;letter-spacing:-.05em}.card small{display:block;margin-top:6px;color:var(--muted);font-size:13px}.tileicon{display:inline-grid;place-items:center;border-radius:9px;background:var(--light);width:32px;height:32px;color:#18543f;font-weight:bold}.warn .tileicon{background:#fff0d6;color:#84550c}.summary{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin:0 0 20px}.panelhead{padding:18px 19px}.summary .panel{padding:18px 19px}.summary h2{margin-bottom:14px}.alertrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.alertrow:last-child{border:0}.filter{padding:0 19px 15px;justify-content:flex-start}input,select{min-width:0;padding:10px 11px;border:1px solid #ccd8cd;border-radius:8px;background:white;color:inherit}.filter input{width:min(100%,320px)}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:12px 13px;border-top:1px solid var(--line)}th{font-weight:700;color:#40564b;background:#f1f5ef;white-space:nowrap}td:first-child,th:first-child{padding-left:19px}td:last-child,th:last-child{padding-right:19px}td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td small{display:block;color:var(--muted);margin-top:3px}.pill{display:inline-block;border-radius:30px;padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap;background:#e5f2e8;color:#23583e}.pill.soon{background:#fff0d4;color:#794a08}.pill.expired{background:#fae5e0;color:#922f24}.pill.empty{background:#edf0ed;color:#48564f}.emptyrow{color:var(--muted);padding:24px}.footer{padding:12px 19px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}dialog{border:0;border-radius:16px;width:min(630px,calc(100% - 24px));padding:22px;max-height:calc(100vh - 24px);color:inherit;box-shadow:0 15px 70px #102c244d}dialog::backdrop{background:#122d2688}.dialoghead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px}.fields label,.field{display:grid;gap:5px;font-size:14px;font-weight:650}.full{grid-column:1/-1}.formfooter{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:19px}.error{color:#942d24;margin-top:10px;font-weight:600}.cut{display:grid;grid-template-columns:2fr 1fr auto;gap:7px;align-items:end;margin:8px 0}.formnote{font-size:14px;margin:10px 0}.redirect{padding:7px 10px;font-size:13px}#notice{min-height:1.4em;font-size:14px;color:#245f47;margin-top:10px}[hidden]{display:none!important}
 @media(max-width:1040px){.shell{grid-template-columns:190px minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}}@media(max-width:730px){.shell{display:block}.sidebar{padding:14px 18px;gap:13px}.sidebar nav{display:flex;flex-wrap:wrap}.sidebar .local{display:none}.top{padding-block:12px}.body{padding-top:23px}.summary{grid-template-columns:1fr}.card strong{font-size:25px}.card{padding:12px}}@media(max-width:410px){.fields{grid-template-columns:1fr}.cut{grid-template-columns:1fr 1fr}.cut button{grid-column:1/-1}}
-.purchaseMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}.purchasePanel{margin-bottom:18px}dialog.wide{width:min(850px,calc(100% - 24px))}fieldset{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:10px;min-width:0}legend{font-size:15px;font-weight:700;padding:0 6px}.details{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0;overflow-wrap:anywhere;font-size:14px}.details dt{font-weight:650;color:var(--muted)}.details dd{margin:2px 0 0;white-space:pre-wrap}textarea{font:inherit;resize:vertical;min-width:0;border:1px solid #ccd8cd;border-radius:8px;padding:8px}.purchaseMetrics .card label{margin-top:0}@media(max-width:520px){.purchaseMetrics{grid-template-columns:1fr}.details{grid-template-columns:1fr}}
+.purchaseMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}.purchasePanel{margin-bottom:18px}dialog.wide{width:min(850px,calc(100% - 24px))}fieldset{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:10px;min-width:0}legend{font-size:15px;font-weight:700;padding:0 6px}.details{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0;overflow-wrap:anywhere;font-size:14px}.details dt{font-weight:650;color:var(--muted)}.details dd{margin:2px 0 0;white-space:pre-wrap}textarea{font:inherit;resize:vertical;min-width:0;border:1px solid #ccd8cd;border-radius:8px;padding:8px}.purchaseMetrics .card label{margin-top:0}@media(max-width:520px){.purchaseMetrics{grid-template-columns:1fr}.details{grid-template-columns:1fr}}
 .fastPurchase{border:1px solid #cddfd0;background:#f1f7ee;border-radius:12px;padding:14px;margin:4px 0 14px}.fastPurchase h3{margin:0 0 8px;font-size:16px}.quickline{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin:10px 0}.fastPurchase .formnote{margin:6px 0}.fastPurchase .error{color:#942d24}.purchaseMore{margin:10px 0;border:1px solid var(--line);border-radius:9px;padding:10px}.purchaseMore summary{cursor:pointer;font-size:14px;font-weight:650}.purchaseMore .fields{margin-top:9px}.xmlitem{background:#f1f5ef;border-radius:8px;padding:8px;margin:0 0 10px;font-size:14px;overflow-wrap:anywhere}@media(max-width:520px){.quickline{grid-template-columns:1fr}} 
 .bayGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0 18px 16px}.bayCard{background:#f5f8f3}.bayCard h3{margin:0 0 7px;font-size:15px}.bayCard strong{display:block;margin-top:8px}.bayCard ul{padding-left:16px;margin:7px 0 0;font-size:13px;overflow-wrap:anywhere}.bayActions{display:flex;gap:6px;flex-wrap:wrap}@media(max-width:860px){.bayGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .supplierPicker{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin:0 0 10px}.officialLinks{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:8px 0}.officialLinks a{color:#164a3b}.supplierIntro{margin-top:8px}#supplierStatus{margin:10px 0;min-height:1.25em}#supplierStatus.error{color:#942d24}@media(max-width:520px){.supplierPicker{grid-template-columns:1fr}}
@@ -487,7 +487,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="metrics purchaseMetrics" id="liveMetrics"></div>
 <section class="panel purchasePanel"><div class="panelhead"><h2>Notas de compra</h2></div><div class="tablewrap"><table><thead><tr><th>Fornecedor / Origem</th><th>Nota / Recebimento</th><th class="num">Comprados</th><th class="num">Saldo vivo</th><th class="num">Total da nota</th><th>Ação</th></tr></thead><tbody id="purchases"></tbody></table></div></section>
 <section class="panel purchasePanel"><div class="panelhead"><h2>Baias de espera</h2></div><div id="bayCards" class="bayGrid"></div><div class="footer" id="bayFooter"></div></section>
-<section class="panel"><div class="panelhead"><h2>Lotes de ovinos vivos</h2></div><div class="tablewrap"><table><thead><tr><th>Fornecedor / Nota</th><th>Lote</th><th class="num">Peso recebido</th><th class="num">Recebidos</th><th class="num">Abatidos</th><th class="num">Aguardando abate</th><th>Baias / Destino</th><th>Ação</th></tr></thead><tbody id="liveLots"></tbody></table></div></section>
+<section class="panel"><div class="panelhead"><h2>Lotes de ovinos vivos</h2></div><div class="tablewrap"><table><thead><tr><th>Fornecedor / Nota</th><th>Lote</th><th class="num">Peso recebido</th><th class="num">Recebidos</th><th class="num">Abatidos</th><th class="num">Devolvidos</th><th class="num">Aguardando abate</th><th>Baias / Destino</th><th>Ação</th></tr></thead><tbody id="liveLots"></tbody></table></div></section>
 </section>
 <section class="panel" id="cadastros" hidden>
 <div class="panelhead registry-switch" role="group" aria-label="Tipos de cadastro">
@@ -1273,7 +1273,7 @@ function settlementSummary(note,includeDraft=false,data=state) {
   if (includeDraft) for (const lot of lots) {
     for (const slot of baysFor(lot)) {
       for (const row of (lot.slaughterDraft?.rows[slot.bay] || []).slice(0,slot.heads)) {
-        if (!row) continue;
+        if (!row || row.purpose==='return') continue;
         const live = grams(row.live);
         const carcass = grams(row.carcass);
         if (carcass>0 && carcass<=live) {
@@ -1361,31 +1361,35 @@ function saveProducerSettlement(fields,date) {
   persistState({...state,purchases:state.purchases.map(item=>item.id===note.id?{...savedNote,settlement}:item)});
 }
 
+const returnedHeads = lot => lot.returned || 0;
+const slaughteredHeads = lot => lot.heads-lot.remaining-returnedHeads(lot);
+
 function renderPurchases() {
   const lots = state.liveLots;
   renderBays();
   $('liveMetrics').innerHTML = [
     ['Animais comprados',lots.reduce((sum,lot)=>sum+lot.heads,0)],
     ['Aguardando abate',lots.reduce((sum,lot)=>sum+lot.remaining,0)],
-    ['Animais abatidos',lots.reduce((sum,lot)=>sum+lot.heads-lot.remaining,0)]
+    ['Animais abatidos',lots.reduce((sum,lot)=>sum+slaughteredHeads(lot),0)],
+    ['Animais devolvidos',lots.reduce((sum,lot)=>sum+returnedHeads(lot),0)]
   ].map(([label,count])=>'<div class="card"><label>'+label+'</label><strong>'+count.toLocaleString('pt-BR')+'</strong></div>').join('');
   $('purchases').innerHTML = [...state.purchases].reverse().map(note=>{
     const related = lots.filter(lot=>lot.purchaseId===note.id);
     const received = related.reduce((sum,lot)=>sum+lot.heads,0);
     const remaining = related.reduce((sum,lot)=>sum+lot.remaining,0);
-    return '<tr><td><strong>'+escapeHtml(note.supplier)+'</strong>'+(note.farm?'<small>'+escapeHtml(note.farm)+'</small>':'')+'</td><td>'+escapeHtml(note.number)+(note.series?' / '+escapeHtml(note.series):'')+'<small>'+dateLabel(note.received)+'</small></td><td class="num">'+received+'</td><td class="num">'+remaining+'</td><td class="num">'+formatMoney(note.total)+'</td><td><div class="bayActions"><button type="button" class="redirect" data-open="note" data-lot="'+escapeHtml(note.id)+'">Ver nota</button>'+(received>remaining?'<button type="button" class="redirect" data-abate-report="'+escapeHtml(note.id)+'">PDF de abate</button>'+settlementButton(note):'')+'</div></td></tr>';
+    return '<tr><td><strong>'+escapeHtml(note.supplier)+'</strong>'+(note.farm?'<small>'+escapeHtml(note.farm)+'</small>':'')+'</td><td>'+escapeHtml(note.number)+(note.series?' / '+escapeHtml(note.series):'')+'<small>'+dateLabel(note.received)+'</small></td><td class="num">'+received+'</td><td class="num">'+remaining+'</td><td class="num">'+formatMoney(note.total)+'</td><td><div class="bayActions"><button type="button" class="redirect" data-open="note" data-lot="'+escapeHtml(note.id)+'">Ver nota</button>'+(related.some(lot=>slaughteredHeads(lot)>0)?'<button type="button" class="redirect" data-abate-report="'+escapeHtml(note.id)+'">PDF de abate</button>'+settlementButton(note):'')+'</div></td></tr>';
   }).join('') || '<tr><td colspan="6" class="emptyrow">Nenhuma compra registrada.</td></tr>';
   $('liveLots').innerHTML = [...lots].reverse().map(lot=>{
     const note = state.purchases.find(item=>item.id===lot.purchaseId);
     const slots = baysFor(lot).map(slot=>'<small>'+slot.bay+' · '+purposes[slot.purpose]+' · '+slot.heads+' cab.</small>').join('');
     const waiting = unassigned(lot)>0?'<small>Sem baia · '+unassigned(lot)+' cab.</small>':'';
     const action = (kind,label)=>'<button class="redirect" type="button" data-open="'+kind+'" data-lot="'+escapeHtml(lot.code)+'">'+label+'</button>';
-    const statusAction = lot.remaining?action('bay','Distribuir em baia')+(slots?action('slaughter','Registrar abate'):''):'<span class="pill empty">Abate concluído</span>';
-    const report = lot.heads>lot.remaining?'<button type="button" class="redirect" data-abate-report="'+escapeHtml(note.id)+'" data-report-lot="'+escapeHtml(lot.code)+'" aria-label="PDF de abate do lote '+escapeHtml(lot.code)+'">PDF de abate</button>':'';
+    const statusAction = lot.remaining?action('bay','Distribuir em baia')+(slots?action('slaughter','Registrar abate'):''):'<span class="pill empty">'+(returnedHeads(lot)?'Lote encerrado':'Abate concluído')+'</span>';
+    const report = slaughteredHeads(lot)>0?'<button type="button" class="redirect" data-abate-report="'+escapeHtml(note.id)+'" data-report-lot="'+escapeHtml(lot.code)+'" aria-label="PDF de abate do lote '+escapeHtml(lot.code)+'">PDF de abate</button>':'';
     const edit = report?'<button type="button" class="redirect" data-open="editSlaughter" data-lot="'+escapeHtml(lot.code)+'">Editar abate</button>':'';
     const actions = '<div class="bayActions">'+statusAction+edit+report+(report?settlementButton(note):'')+'</div>';
-    return '<tr><td><strong>'+escapeHtml(note.supplier)+'</strong><small>Nota '+escapeHtml(note.number)+'</small></td><td>'+escapeHtml(lot.code)+'</td><td class="num">'+(lot.liveWeight?formatKg(lot.liveWeight):'—')+'</td><td class="num">'+lot.heads+'</td><td class="num">'+(lot.heads-lot.remaining)+'</td><td class="num"><strong>'+lot.remaining+'</strong></td><td>'+slots+waiting+'</td><td>'+actions+'</td></tr>';
-  }).join('') || '<tr><td colspan="8" class="emptyrow">Os lotes aparecem assim que uma compra é registrada.</td></tr>';
+    return '<tr><td><strong>'+escapeHtml(note.supplier)+'</strong><small>Nota '+escapeHtml(note.number)+'</small></td><td>'+escapeHtml(lot.code)+'</td><td class="num">'+(lot.liveWeight?formatKg(lot.liveWeight):'—')+'</td><td class="num">'+lot.heads+'</td><td class="num">'+slaughteredHeads(lot)+'</td><td class="num">'+returnedHeads(lot)+'</td><td class="num"><strong>'+lot.remaining+'</strong></td><td>'+slots+waiting+'</td><td>'+actions+'</td></tr>';
+  }).join('') || '<tr><td colspan="9" class="emptyrow">Os lotes aparecem assim que uma compra é registrada.</td></tr>';
 }
 function settlementButton(note) {
   return '<button type="button" class="redirect" data-open="settlement" data-lot="'+escapeHtml(note.id)+'">Financeiro</button>';
@@ -2207,22 +2211,26 @@ function formatSlaughterYield(liveWeight,carcassWeight) {
   return (carcassWeight/liveWeight).toLocaleString('pt-BR',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function updateSlaughterYield(row) {
+  const returned = row.querySelector('[name=slaughterPurpose]').value==='return';
+  const carcass = row.querySelector('[name=carcassAnimalWeight]');
+  carcass.readOnly = returned;
   const liveWeight = grams(row.querySelector('[name=liveAnimalWeight]').value);
-  const carcassWeight = grams(row.querySelector('[name=carcassAnimalWeight]').value);
-  row.querySelector('output').textContent = formatSlaughterYield(liveWeight,carcassWeight);
+  row.querySelector('output').textContent = returned?'—':formatSlaughterYield(liveWeight,grams(carcass.value));
 }
 function slaughterRows(bay,purpose,start,end,draftRows=[]) {
   const rows = [];
   for (let n=start; n<=end; n++) {
     const position = 'Animal '+n+' na '+bay;
     const draft = draftRows[n-1];
-    const options = ['carcass','cuts'].map(value=>'<option value="'+value+'"'+(value===(draft?.purpose || purpose)?' selected':'')+'>'+
-      (value==='carcass'?'Carcaça':purposes[value])+'</option>').join('');
+    const destination = draft?.purpose || purpose;
+    const returned = destination==='return';
+    const options = [['carcass','Carcaça'],['cuts','Cortes'],['return','Devolver']].map(([value,label])=>
+      '<option value="'+value+'"'+(value===destination?' selected':'')+'>'+label+'</option>').join('');
     rows.push('<tr data-slaughter-index="'+(n-1)+'"><th scope="row">Animal '+n+'<input type="hidden" name="slaughterBay" value="'+bay+'"></th>'+
       '<td><input name="liveAnimalWeight" aria-label="Peso vivo (kg) · '+position+'" type="number" min="0.001" max="999999" step="0.001" inputmode="decimal" placeholder="0,000" value="'+escapeHtml(draft?.live || '')+'"></td>'+
-      '<td><input name="carcassAnimalWeight" aria-label="Peso da carcaça (kg) · '+position+'" type="number" min="0.001" max="999999" step="0.001" inputmode="decimal" placeholder="0,000" value="'+escapeHtml(draft?.carcass || '')+'"></td>'+
+      '<td><input name="carcassAnimalWeight" aria-label="Peso da carcaça (kg) · '+position+'" type="number" min="0.001" max="999999" step="0.001" inputmode="decimal" placeholder="0,000" value="'+escapeHtml(draft?.carcass || '')+'"'+(returned?' readonly':'')+'></td>'+
       '<td><select name="slaughterPurpose" aria-label="Destino · '+position+'">'+options+'</select></td>'+
-      '<td><output class="yieldValue" aria-label="Rendimento · '+position+'">'+formatSlaughterYield(grams(draft?.live),grams(draft?.carcass))+'</output></td></tr>');
+      '<td><output class="yieldValue" aria-label="Rendimento · '+position+'">'+(returned?'—':formatSlaughterYield(grams(draft?.live),grams(draft?.carcass)))+'</output></td></tr>');
   }
   return rows.join('');
 }
@@ -2308,7 +2316,7 @@ function openPurchaseForm(selected,previous) {
       field('Câmara','<select name="chamber">'+chamberOptions+'</select>')+
       field('Permanência','<input name="permanenceUntil" type="date" readonly aria-describedby="slaughterStayAlert">')+'</div>'+
       '<p class="formnote" id="slaughterStayAlert" role="status"></p>'+
-      '<p class="formnote">Preencha os dois pesos dos animais que deseja registrar. As linhas em branco ficam pendentes.</p>'+
+      '<p class="formnote">Para abater, preencha os dois pesos. Para devolver um animal vivo, selecione Devolver no campo Destino. As demais linhas em branco ficam pendentes.</p>'+
       '<p class="formnote" id="slaughterDraftStatus" role="status">'+(draft?'Rascunho do abate recuperado.':'')+'</p>'+
       '<p class="formnote" id="slaughterSaved" role="status"></p>'+baysFor(lot).map(slot=>slaughterBaySection(slot,draft?.rows[slot.bay])).join('')+'</fieldset>'+
       '<fieldset class="slaughterPane" id="slaughterFinancePane" aria-label="Financeiro" hidden disabled></fieldset>';
@@ -2333,7 +2341,7 @@ function openPurchaseForm(selected,previous) {
       const entries = fields.filter(([name])=>note[name]!=='' && note[name]!=null).map(([name,title,type])=>[title,display(note[name],type)]);
       return entries.length?'<fieldset><legend>'+label+'</legend>'+details(entries)+'</fieldset>':'';
     }).join('')+state.liveLots.filter(lot=>lot.purchaseId===note.id).map(lot=>'<fieldset><legend>Lote '+escapeHtml(lot.code)+'</legend>'+details([
-      ['Raça',lot.breed],['Sexo',lot.sex],['Animais recebidos',lot.heads],['Saldo aguardando abate',lot.remaining],
+      ['Raça',lot.breed],['Sexo',lot.sex],['Animais recebidos',lot.heads],['Animais devolvidos',returnedHeads(lot)],['Saldo aguardando abate',lot.remaining],
       ['Peso vivo',lot.liveWeight?formatKg(lot.liveWeight):''],['Preço unitário',(lot.price/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:10})+(lot.basis==='kg'?' / kg':' / cabeça')],
       ['CFOP',lot.cfop],['NCM',lot.ncm],['Item no XML',lot.fiscalItem || ''],['Total do lote',formatMoney(lot.total)]
         ].filter(([,value])=>value!=='' && value!=null))+'</fieldset>').join('')+
@@ -2357,7 +2365,7 @@ function showSlaughterTab(tab) {
   }
   $('error').textContent = '';
   const submit = $('form').querySelector('[type=submit]');
-  submit.textContent = finance?'Salvar acerto':'Registrar abates';
+  submit.textContent = finance?'Salvar acerto':'Registrar abates e devoluções';
   if (finance) {
     const lot = state.liveLots.find(item=>item.code===fiscalInput().liveLot.value);
     const note = state.purchases.find(item=>item.id===lot.purchaseId);
@@ -2515,12 +2523,23 @@ function saveSlaughter(next,fields,date) {
   const animalPurposes = fields.getAll('slaughterPurpose');
   const usedCodes = new Set(next.lots.map(item=>item.code));
   let recorded = 0;
+  let returned = 0;
   for (const [index,bay] of bayNames.entries()) {
     const weight = grams(carcassWeights[index] ?? '');
     const liveWeight = grams(liveWeights[index] ?? '');
-    if (!carcassWeights[index] && !liveWeights[index]) continue;
+    const isReturn = animalPurposes[index]==='return';
+    if (!isReturn && !carcassWeights[index] && !liveWeights[index]) continue;
     const slot = baysFor(lot).find(item=>item.bay===bay);
     if (!slot || slot.heads<1 || lot.remaining<1) return 'A quantidade lançada supera o saldo em '+bay+'.';
+    if (isReturn) {
+      lot.remaining--;
+      slot.heads--;
+      lot.returned = returnedHeads(lot)+1;
+      returned++;
+      next.moves.push({date,kind:'Devolução de ovino vivo',code:lot.code,product:'Ovino vivo',
+        details:bay+' · Devolvido a '+note.supplier,heads:1});
+      continue;
+    }
     if (!(weight>0) || !(liveWeight>0)) return 'Informe os dois pesos de cada animal preenchido em '+bay+'.';
     if (weight>liveWeight) return 'O peso da carcaça deve ser menor ou igual ao peso vivo em '+bay+'.';
     const purpose = animalPurposes[index] ?? slot.purpose;
@@ -2536,7 +2555,7 @@ function saveSlaughter(next,fields,date) {
     next.lots.push(carcass);
     next.moves.push({date,kind:'Abate individual · Entrada de carcaça',code,product:'Carcaça ovina',details:slaughterMovementDetails(carcass,note),weight});
   }
-  if (!recorded) return 'Preencha o peso vivo e o peso da carcaça de pelo menos um animal.';
+  if (!recorded && !returned) return 'Preencha os dois pesos ou selecione Devolver para pelo menos um animal.';
   lot.bays = lot.bays.filter(item=>item.heads>0);
   delete lot.slaughterDraft;
 }
@@ -2550,7 +2569,7 @@ function openForm(operation,selected) {
   const submit = $('form').querySelector('[type=submit]');
   submit.disabled = false;
   submit.hidden = mode==='note';
-  submit.textContent = {purchase:'Salvar nota',slaughter:'Registrar abates',editSlaughter:'Salvar alterações',settlement:'Salvar acerto',bay:'Salvar distribuição',cut:'Gerar estoque de cortes',labelOut:'Confirmar baixa',sale:'Confirmar venda e dar baixa'}[mode] || 'Salvar movimento';
+  submit.textContent = {purchase:'Salvar nota',slaughter:'Registrar abates e devoluções',editSlaughter:'Salvar alterações',settlement:'Salvar acerto',bay:'Salvar distribuição',cut:'Gerar estoque de cortes',labelOut:'Confirmar baixa',sale:'Confirmar venda e dar baixa'}[mode] || 'Salvar movimento';
   $('cancel').textContent = mode==='note'?'Fechar':'Cancelar';
   $('dialog').classList.toggle('wide',['note','cut','labelOut','sale','settlement'].includes(mode));
   $('dialog').classList.toggle('purchaseWide',['purchase','slaughter','editSlaughter'].includes(mode));
@@ -3187,6 +3206,9 @@ $('form').addEventListener('submit',event=>{
     next.moves.push({date,kind:'Saída',code:lot.code,product:lot.product,details:value('destination'),weight:-weight});
   }
   const slaughterCount = mode==='slaughter'?next.lots.length-state.lots.length:0;
+  const liveLot = mode==='slaughter' && next.liveLots.find(lot=>lot.code===value('liveLot'));
+  const previousLot = liveLot && state.liveLots.find(lot=>lot.code===liveLot.code);
+  const returnCount = liveLot?returnedHeads(liveLot)-returnedHeads(previousLot):0;
   const purchased = mode==='purchase'?next.liveLots.slice(state.liveLots.length):[];
   const waitingForBay = purchased.reduce((sum,lot)=>sum+unassigned(lot),0);
   const assignedToBay = purchased.reduce((sum,lot)=>sum+lot.heads,0)-waitingForBay;
@@ -3200,23 +3222,26 @@ $('form').addEventListener('submit',event=>{
     showView('stock');
   }
   if (mode==='sale') selectedStockLots.clear();
-  const slaughterMessage = slaughterCount===1?'1 abate registrado. Carcaça adicionada ao estoque.':slaughterCount+' abates registrados. Carcaças adicionadas ao estoque.';
+  const slaughterMessage = [
+    slaughterCount===1?'1 abate registrado. Carcaça adicionada ao estoque.':slaughterCount>1?slaughterCount+' abates registrados. Carcaças adicionadas ao estoque.':'',
+    returnCount===1?'1 animal devolvido.':returnCount>1?returnCount+' animais devolvidos.':''
+  ].filter(Boolean).join(' ');
   const purchaseMessage = 'Nota registrada. '+assignedToBay+' cab. distribuídas · '+waitingForBay+' cab. sem baia.';
   const result = storageWarning || ({purchase:purchaseMessage,bay:'Distribuição registrada.',slaughter:slaughterMessage,cut:'Produção registrada em Cortes de entrega.',labelOut:'Baixa confirmada para as etiquetas do carregamento.',sale:next.sales?.length?'Venda '+next.sales.at(-1).id+' registrada com baixa no estoque.':''}[mode] || 'Movimento registrado.');
   $('notice').textContent = result;
   render();
-  const liveLot = mode==='slaughter' && next.liveLots.find(lot=>lot.code===value('liveLot'));
   if (liveLot && baysFor(liveLot).length) {
     $('error').textContent = '';
     openPurchaseForm(liveLot.code,{date:value('slaughterDate'),chamber:value('chamber')});
     $('formContent').scrollTop = 0;
     $('slaughterSaved').textContent = result;
-    showSlaughterTab('finance');
-    $('formContent').querySelector('[data-slaughter-tab=finance]').focus();
+    const tab = slaughterCount?'finance':'entry';
+    showSlaughterTab(tab);
+    $('formContent').querySelector('[data-slaughter-tab='+tab+']').focus();
     return;
   }
   $('dialog').close();
-  if (liveLot) openForm('settlement',liveLot.purchaseId);
+  if (liveLot && slaughterCount) openForm('settlement',liveLot.purchaseId);
 });
 const registrySections = {people:['peopleRegistry','showPeopleRegistry'],payment:['paymentRegistry','showPaymentRegistry']};
 function showRegistrySection(section) {
@@ -3379,7 +3404,11 @@ $('form').addEventListener('input',event=>{
 $('form').addEventListener('change',event=>{
   if (event.target.name==='settlementPayment') storeSettlementDraft();
   if (mode==='slaughter' && event.target.name==='chamber') storeSlaughterDraft();
-  if (event.target.name==='slaughterPurpose') storeSlaughterDraft(event.target.closest('tr'));
+  if (event.target.name==='slaughterPurpose') {
+    const row = event.target.closest('tr');
+    updateSlaughterYield(row);
+    storeSlaughterDraft(row);
+  }
   if (event.target.id==='saleCustomer') changeSaleCustomer(event.target);
   const cutSection = event.target.closest('.cutSource');
   if (cutSection && event.target.name==='lot') resetCutSource(cutSection);
