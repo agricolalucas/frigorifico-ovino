@@ -340,6 +340,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #catalogPricePercent{width:7rem;margin-inline-start:4px}
 #catalogPriceTableInfo{margin:0;color:var(--muted);font-size:.88rem}
 #catalogPriceTableError:empty{display:none}
+.catalogPdfDownload{align-self:center;margin-right:auto;color:var(--green);font-weight:650}
 
 #productCodeHelp{font-weight:400;color:var(--muted)}
 .registry-switch{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
@@ -662,7 +663,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <option>(65) 99251-8489</option>
 <option>(66) 98425-0284</option>
 </select></label>
-<div class="formfooter"><button class="primary" type="submit">Baixar PDF</button></div>
+<div class="formfooter"><a class="catalogPdfDownload" href="Catalogo-FrigOvino-Com-Codigos.pdf" download>Baixar catálogo oficial (66)</a><button class="primary" type="submit">Gerar PDF</button></div>
 </form>
 </dialog>
 <dialog class="wide" id="productCatalogDialog" aria-labelledby="productCatalogTitle">
@@ -4671,8 +4672,10 @@ function productCatalogPdfBytes(products,artwork,contact) {
       tile(photo,center-photoWidth/2,y+cardHeight-photoHeight-3,photoWidth,photoHeight);
     }
     const captionHeight = photo>=0?cardHeight-photoHeight-3:cardHeight;
-    const nameBaseline = y+(captionHeight+(lines.length-1)*lineHeight-fontSize*0.7)/2;
+    const codeHeight = product.code ? 14 : 0;
+    const nameBaseline = y+(captionHeight+codeHeight+(lines.length-1)*lineHeight-fontSize*0.7)/2;
     lines.forEach((line,i)=>text(line,center,nameBaseline-i*lineHeight,fontSize,{font:'Serif',center:true}));
+    if (product.code) text('Cód. '+product.code,center,y+6,8,{font:'Bold',color:'gold',center:true});
   });
   return frigovinoPdfBytes(pages,{logo:artwork,width:1200,height:800});
 }
