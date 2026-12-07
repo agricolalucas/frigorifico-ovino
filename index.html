@@ -870,7 +870,7 @@ function updateSlaughterStayDate() {
   const inputs = fiscalInput();
   const expiry = carcassStayDate(inputs.slaughterDate.value);
   inputs.permanenceUntil.value = expiry;
-  const lot = {balance:1,expiry,permanenceUntil:expiry};
+  const lot = {type:'Carcaça',balance:1,expiry,permanenceUntil:expiry};
   const condition = expiry?status(lot):'valid';
   $('slaughterStayAlert').classList.toggle('error',condition==='expired');
   $('slaughterStayAlert').textContent = ['soon','expired'].includes(condition)?stockStatusLabel(lot,condition)+'.':'';
@@ -929,15 +929,36 @@ function stockListFor(lot) {
 }
 const selectedStockLots = new Set();
 const statuses = {valid:'Disponível',soon:'Vence em breve',expired:'Vencido',empty:'Sem saldo'};
+function productExpiry(lot) {
+  // Older slaughter records also put the permanence date in expiry.
+  if (lot.validityUntil) return lot.validityUntil;
+  return lot.type==='Carcaça' && lot.expiry===lot.permanenceUntil?'':lot.expiry || '';
+}
+function isProductExpired(lot) {
+  const expiry = productExpiry(lot);
+  return Boolean(expiry && expiry<daysFromToday(0));
+}
+function stockDeadline(lot) {
+  const expiry = productExpiry(lot);
+  const permanence = lot.permanenceUntil;
+  const today = daysFromToday(0);
+  if (expiry && expiry<today) return {date:expiry,permanence:false,condition:'expired'};
+  if (permanence && permanence<today) return {date:permanence,permanence:true,condition:'expired'};
+  if (permanence && permanence<=daysFromToday(1)) return {date:permanence,permanence:true,condition:'soon'};
+  if (expiry && expiry<=daysFromToday(7)) return {date:expiry,permanence:false,condition:'soon'};
+  return {date:permanence || expiry,permanence:Boolean(permanence),condition:'valid'};
+}
 function status(lot) {
-  if (!lot.balance) return 'empty';
-  if (lot.expiry < daysFromToday(0)) return 'expired';
-  return lot.expiry <= daysFromToday(lot.permanenceUntil?1:7) ? 'soon' : 'valid';
+  return lot.balance?stockDeadline(lot).condition:'empty';
 }
 function stockStatusLabel(lot,condition) {
-  if (!lot.permanenceUntil || condition==='valid' || condition==='empty') return statuses[condition];
+  const deadline = stockDeadline(lot);
+  if (!deadline.permanence || condition==='valid' || condition==='empty') return statuses[condition];
   if (condition==='expired') return 'Permanência ultrapassada';
-  return lot.permanenceUntil===daysFromToday(0)?'Permanência termina hoje':'Permanência termina amanhã';
+  return deadline.date===daysFromToday(0)?'Permanência termina hoje':'Permanência termina amanhã';
+}
+function earliestProductExpiry(lots) {
+  return lots.map(productExpiry).filter(Boolean).sort()[0] || '';
 }
 function renderChamberBalances(availableLots) {
   const balances = new Map(chambers.map(chamber=>[chamber,new Map()]));
@@ -964,12 +985,12 @@ function render() {
   const active = state.lots.filter(lot => lot.balance > 0);
   const total = active.reduce((sum,lot) => sum + lot.balance,0);
   const pending = active.filter(lot => ['soon','expired'].includes(status(lot))).sort((a,b) => a.expiry.localeCompare(b.expiry));
-  const availableLots = active.filter(lot=>status(lot)!=='expired');
+  const availableLots = active.filter(lot=>!isProductExpired(lot));
   const available = availableLots.reduce((sum,lot)=>sum+lot.balance,0);
   const deliveryBalance = availableLots.reduce((sum,lot)=>sum+(stockListFor(lot)==='deliveryCuts'?lot.balance:0),0);
   $('metrics').innerHTML = [
     ['▤','Estoque físico',formatKg(total),'Todas as câmaras'],
-    ['▣','Disponível para saída',formatKg(available),'Dentro do prazo'],
+    ['▣','Disponível para venda',formatKg(available),'Permanência em alerta quando ultrapassada'],
     ['▦','Saldo de cortes para entrega',formatKg(deliveryBalance),'Dentro da validade'],
     ['!','Alertas de prazo',pending.length,'Permanência e validade']
   ].map(([icon,label,value,detail],index) => '<div class="card '+(index===3?'warn':'')+'"><span class="tileicon" aria-hidden="true">'+icon+'</span><label>'+label+'</label><strong>'+value+'</strong><small>'+detail+'</small></div>').join('');
@@ -977,7 +998,7 @@ function render() {
   $('alerts').innerHTML = pending.slice(0,3).map(lot => {
     const condition = status(lot);
     return '<div class="alertrow"><button type="button" class="redirect" data-stock-alert="'+escapeHtml(lot.code)+'">'+escapeHtml(lot.product)+' · '+escapeHtml(lot.code)+'</button>'+
-      '<strong class="deadlineAlert '+condition+'">'+stockStatusLabel(lot,condition)+' · '+dateLabel(lot.expiry)+'</strong></div>';
+      '<strong class="deadlineAlert '+condition+'">'+stockStatusLabel(lot,condition)+' · '+dateLabel(stockDeadline(lot).date)+'</strong></div>';
   }).join('') || '<p>Nenhum lote com prazo próximo ou ultrapassado.</p>';
   if (pending.length > 3) $('alerts').insertAdjacentHTML('beforeend','<button type="button" id="allAlerts" class="redirect">Ver lotes com alerta</button>');
   renderLots();
@@ -1013,6 +1034,7 @@ function renderLots() {
   $('lots').innerHTML = lots.map(lot => {
     const condition = status(lot);
     const button = ['valid','soon'].includes(condition) ? '<button type="button" class="redirect" data-open="'+(lot.barcode?'labelOut':'out')+'" data-lot="'+escapeHtml(lot.code)+'">'+(lot.barcode?'Bipar saída':'Dar saída')+'</button>' : '';
+    const deadline = stockDeadline(lot);
     const origin = escapeHtml(lot.origin || '—');
     const product = escapeHtml(lot.product);
     const detail = purposes[lot.purpose] || (lot.product.toLowerCase().startsWith((lot.type || '').toLowerCase())?'':lot.type);
@@ -1023,8 +1045,8 @@ function renderLots() {
     return '<tr><td class="selectCell">'+checkbox+'</td><td><strong class="cellClip"'+sourceTitle+'>'+escapeHtml(lot.code)+'</strong>'+(lot.barcode?'<small>Etiqueta '+escapeHtml(lot.barcode)+(lot.box?' · Caixa '+escapeHtml(lot.box):'')+'</small>':'')+'</td>'+
       '<td><span class="cellClip originCell" title="'+origin+'">'+origin+'</span></td>'+
       '<td><span class="cellClip" title="'+productText+'">'+product+(detail?'<span class="productDetail"> · '+escapeHtml(detail)+'</span>':'')+'</span></td>'+
-      '<td>'+escapeHtml(lot.liveLot || '—')+'</td><td data-chamber-color="'+chambers.indexOf(lot.chamber)+'">'+escapeHtml(lot.chamber || '—')+'</td><td>'+dateLabel(lot.expiry)+
-      (isDelivery?'':'<small class="stockDeadline">'+(lot.permanenceUntil?'Permanência':'Validade')+'</small>')+'</td>'+
+      '<td>'+escapeHtml(lot.liveLot || '—')+'</td><td data-chamber-color="'+chambers.indexOf(lot.chamber)+'">'+escapeHtml(lot.chamber || '—')+'</td><td>'+dateLabel(deadline.date)+
+      (isDelivery?'':'<small class="stockDeadline">'+(deadline.permanence?'Permanência':'Validade')+'</small>')+'</td>'+
       (isDelivery?'':'<td class="num">'+(lot.liveWeight?formatKg(lot.liveWeight):'—')+'</td>'+
       '<td class="num">'+formatSlaughterYield(lot.liveWeight,lot.carcassWeight)+'</td>')+
       '<td class="num"><strong>'+formatKg(lot.balance)+'</strong></td><td><span class="pill '+condition+'">'+stockStatusLabel(lot,condition)+'</span></td><td>'+button+'</td></tr>';
@@ -1039,7 +1061,7 @@ function grams(value) {
   return Math.round(Number(value)*1000);
 }
 function usableLots(mode) {
-  return state.lots.filter(lot => lot.balance>0 && status(lot)!=='expired' && (mode!=='cut' || lot.type==='Carcaça') && (mode!=='out' || !lot.barcode)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
+  return state.lots.filter(lot => lot.balance>0 && (mode==='cut'?lot.type==='Carcaça' && !isProductExpired(lot):status(lot)!=='expired') && (mode!=='out' || !lot.barcode)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
 }
 function selectLot(lots,selected) {
   return '<select name="lot" required>'+lots.map(lot => '<option value="'+escapeHtml(lot.code)+'" '+(lot.code===selected?'selected':'')+'>'+escapeHtml(lot.code+' · '+lot.product)+' · '+formatKg(lot.balance)+'</option>').join('')+'</select>';
@@ -2720,7 +2742,10 @@ function saveSlaughterEdit(next,fields) {
     if (!Number.isSafeInteger(liveWeight) || !Number.isSafeInteger(carcassWeight) || carcassWeight<=0 || carcassWeight>liveWeight) {
       return 'Confira os pesos de '+code+'. O peso da carcaça deve ser positivo e não pode superar o peso vivo.';
     }
-    if (slaughterDate!==lot.slaughterDate) Object.assign(lot,{slaughterDate,expiry,permanenceUntil:expiry});
+    if (slaughterDate!==lot.slaughterDate) {
+      const validityUntil = productExpiry(lot) || undefined;
+      Object.assign(lot,{slaughterDate,expiry:validityUntil || expiry,validityUntil,permanenceUntil:expiry});
+    }
     Object.assign(lot,{chamber,purpose,liveWeight,carcassWeight,balance:carcassWeight});
     const move = next.moves.find(item=>item.code===code && item.kind.startsWith('Abate'));
     if (move) Object.assign(move,{weight:carcassWeight,details:slaughterMovementDetails(lot,note)});
@@ -2878,8 +2903,8 @@ let labelQueue = [];
 let saleSnapshot = new Map();
 
 function canSellStockLot(lot) {
-  return Boolean(stockListFor(lot) && lot.balance>0 && status(lot)!=='expired' &&
-    (!lot.barcode || !checkLoadingLot(lot)));
+  return Boolean(stockListFor(lot) && lot.balance>0 && !isProductExpired(lot) &&
+    (!lot.barcode || !checkLoadingLot(lot,true)));
 }
 function saleGroups(lots) {
   const groups = new Map();
@@ -3229,10 +3254,10 @@ function labelScanFields(production) {
 function findLabel(lots,barcode) {
   return lots.find(lot=>lot.barcode===barcode);
 }
-function checkLoadingLot(lot) {
+function checkLoadingLot(lot,forSale=false) {
   if (!lot) return 'Etiqueta não encontrada no estoque.';
   if (lot.balance<=0) return 'Esta etiqueta já teve baixa.';
-  if (status(lot)==='expired') return 'Etiqueta de produto vencido.';
+  if (forSale?isProductExpired(lot):status(lot)==='expired') return 'Etiqueta de produto vencido.';
   if (lot.balance!==lot.packWeight) return 'O saldo da etiqueta é diferente do peso registrado. Confira o lote antes da baixa.';
 }
 function addScannedLabel() {
@@ -3252,7 +3277,7 @@ function addScannedLabel() {
     labelQueue.push({barcode,product,balance:weight,box:$('labelBox').value.trim()});
   } else {
     const lot = findLabel(state.lots,barcode);
-    const error = checkLoadingLot(lot);
+    const error = checkLoadingLot(lot,mode==='sale');
     if (error) return fail(error);
     if (mode==='sale' && !saleSnapshot.has(lot.code)) return fail('A etiqueta não pertence aos cortes selecionados para esta venda.');
     labelQueue.push(lot);
@@ -3320,14 +3345,14 @@ function resetCutSource(section) {
   section.querySelector('[name=cutChamber]').value = sources[0].chamber;
   const expiry = section.querySelector('[name=cutExpiry]');
   expiry.min = daysFromToday(0);
-  expiry.max = sources.map(lot=>lot.expiry).sort()[0];
+  expiry.max = earliestProductExpiry(sources);
   expiry.value = expiry.max;
 }
 function saveCuts(next,date,fields,labels=[]) {
   const value = name=>String(fields.get(name) ?? '').trim();
   const sourceCodes = [...new Set(fields.getAll('lot'))];
   const sources = sourceCodes.map(code=>next.lots.find(lot=>lot.code===code));
-  if (!sources.length || sources.some(lot=>!lot || lot.type!=='Carcaça' || lot.balance<=0 || status(lot)==='expired')) {
+  if (!sources.length || sources.some(lot=>!lot || lot.type!=='Carcaça' || lot.balance<=0 || isProductExpired(lot))) {
     return 'Confira o saldo e a validade das carcaças selecionadas.';
   }
   const available = sources.reduce((sum,lot)=>sum+lot.balance,0);
@@ -3336,8 +3361,12 @@ function saveCuts(next,date,fields,labels=[]) {
   if (!(consumed>0) || consumed>available) return 'O peso consumido deve estar dentro do saldo disponível.';
   const expiry = value('cutExpiry');
   const chamber = value('cutChamber');
-  if (!chambers.includes(chamber) || !expiry || expiry<daysFromToday(0) || sources.some(lot=>expiry>lot.expiry)) {
-    return 'Confira a câmara e a validade. Os cortes devem respeitar a menor validade das carcaças selecionadas.';
+  if (!chambers.includes(chamber) || !advanceCalendarDate(expiry,0) || expiry<daysFromToday(0)) {
+    return 'Selecione a câmara e informe uma data de validade válida para os cortes.';
+  }
+  const sourceExpiry = earliestProductExpiry(sources);
+  if (sourceExpiry && expiry>sourceExpiry) {
+    return 'A validade dos cortes deve respeitar a menor validade registrada nas carcaças selecionadas.';
   }
   const weights = fields.getAll('cutWeight');
   const destinations = fields.getAll('cutDestination');
