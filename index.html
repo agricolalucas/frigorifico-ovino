@@ -4591,7 +4591,8 @@ const catalogPhotoNames = [
   ['costela','costela de cordeiro'],
   ['pernil capitao'],
   ['carcaca inteira'],
-  ['carne moida s tempero para hamburguer','carne moida sem tempero para hamburguer']
+  ['carne moida s tempero para hamburguer','carne moida sem tempero para hamburguer'],
+  ['kit especial']
 ];
 
 function productCatalogPdfBytes(products,tableName,artwork,contact) {
@@ -4615,10 +4616,10 @@ function productCatalogPdfBytes(products,tableName,artwork,contact) {
   }
 
   function tile(index,x,y,width,height) {
-    // The JPEG is a 4 × 4 sheet of equally sized photographs, logo and QR code.
-    const column = index%4;
-    const row = Math.floor(index/4);
-    page.push('q '+x+' '+y+' '+width+' '+height+' re W n '+(width*4)+' 0 0 '+(height*4)+' '+
+    // The JPEG is a 5 × 4 sheet of equally sized photographs, logo and QR code.
+    const column = index%5;
+    const row = Math.floor(index/5);
+    page.push('q '+x+' '+y+' '+width+' '+height+' re W n '+(width*5)+' 0 0 '+(height*4)+' '+
       (x-column*width)+' '+(y-(3-row)*height)+' cm /Logo Do Q');
   }
 
@@ -4626,7 +4627,7 @@ function productCatalogPdfBytes(products,tableName,artwork,contact) {
     page = [];
     pages.push(page);
     rectangle(0,0,595,842,'background');
-    tile(14,25,716,132,110);
+    tile(15,25,716,132,110);
     text('CATÁLOGO DE PRODUTOS',174,804,11,{font:'Bold',color:'gold'});
     text('Cortes de Cordeiro',174,766,34,{font:'Serif'});
     text('Todos os cortes são congelados',174,744,11,{color:'muted'});
@@ -4639,7 +4640,7 @@ function productCatalogPdfBytes(products,tableName,artwork,contact) {
     text('Ligue e encomende seus cortes de cordeiro.',45,77,9,{color:'muted'});
     text('SIGA A FRIGOVINO',371,121,9,{font:'Bold',color:'gold'});
     text('@frigovinooficial',371,97,10);
-    tile(15,476,72,72,60);
+    tile(16,476,72,72,60);
     text('FRIGOVINO · CORTES DE CORDEIRO CONGELADOS',297.5,29,8,{color:'muted',center:true});
     const pageCount = Math.ceil(products.length/perPage);
     if (pageCount>1) text(pages.length+' / '+pageCount,542,29,8,{color:'muted',center:true});
@@ -4678,7 +4679,7 @@ function productCatalogPdfBytes(products,tableName,artwork,contact) {
     const priceSize = Math.min(11,11*(cardWidth-10)/orderPdfTextWidth(price,11,'bold'));
     text(price,center,y+12,priceSize,{font:'Bold',color:'gold',center:true});
   });
-  return frigovinoPdfBytes(pages,{logo:artwork,width:960,height:800});
+  return frigovinoPdfBytes(pages,{logo:artwork,width:1200,height:800});
 }
 
 const registeredEmail = value => /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+$/i.test(value || '');
@@ -5486,7 +5487,7 @@ async function downloadCatalogPdf(button,contact='') {
     const tableName = priceTableName(table);
     let pdf;
     if (illustrated) {
-      const response = await fetch('catalogo-frigovino.jpg');
+      const response = await fetch('catalogo-frigovino-a4.jpg');
       if (!response.ok) throw new Error('Fotos do catálogo indisponíveis.');
       const artwork = encodeMimeBytes(new Uint8Array(await response.arrayBuffer()));
       pdf = productCatalogPdfBytes(products,tableName,artwork,contact);
