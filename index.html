@@ -520,7 +520,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="catalogPriceTableError" class="order-message" role="alert"></p>
 <div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
 <p id="productCatalogStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th scope="col" class="num" id="catalogProductPriceHeading">Preço unit. (R$)</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th scope="col">NCM</th><th>Unidade</th><th scope="col" class="num" id="catalogProductPriceHeading">Preço unit. (R$)</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
 </section>
 <section id="sales" hidden>
 <div class="salesTotals" id="salesTotals" aria-label="Resumo financeiro das vendas" role="group"></div>
@@ -652,6 +652,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label class="field">Código do produto<input name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="Ex. 00101" required aria-describedby="productCodeHelp"><small id="productCodeHelp">Informe os cinco dígitos, incluindo os zeros à esquerda.</small></label>
 <label class="field">Unidade<select name="unit" required><option value="kg">kg</option><option value="un">un</option><option value="cx">cx</option></select></label>
 <label class="field order-full">Descrição do produto<input name="name" maxlength="160" required></label>
+<label class="field">NCM<input name="ncm" inputmode="numeric" maxlength="10" placeholder="8 dígitos" aria-describedby="productNcmHelp"><small id="productNcmHelp">Opcional. Informe o código fiscal do produto.</small></label>
 <label class="field" id="productPriceModeField" hidden>Tipo de preço
 <select name="priceMode"><option value="calculated">Calculado pelo percentual</option><option value="specific">Preço específico do produto</option></select>
 </label>
@@ -4810,11 +4811,11 @@ function renderProductCatalog() {
     const price = catalogUnitPrice(product,table,percent);
     const specific = product[productSpecificPriceColumns[table]]!=null;
     return '<tr><td><strong>'+orderEsc(product.code)+
-    '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.unit)+'</td>'+
+    '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.ncm || '—')+'</td><td>'+orderEsc(product.unit)+'</td>'+
     '<td class="num">'+(price==null?'—':orderMoney.format(price))+(specific?'<br><small class="muted">Preço específico</small>':'')+'</td>'+
     (editable?'<td><button type="button" class="redirect" data-catalog-edit="'+orderEsc(product.id)+'">Editar</button></td>':'')+
     '</tr>';
-  }).join('') || '<tr><td colspan="'+(editable?5:4)+'" class="emptyrow">Nenhum produto encontrado.</td></tr>';
+  }).join('') || '<tr><td colspan="'+(editable?6:5)+'" class="emptyrow">Nenhum produto encontrado.</td></tr>';
 }
 
 async function refreshProductCatalog() {
@@ -4825,7 +4826,7 @@ async function refreshProductCatalog() {
       const records = [];
       let page;
       do {
-        const query = {select:'id,code,name,unit,unit_price,price_list_note,table_2_unit_price,table_3_unit_price',order:'code.asc',limit:200};
+        const query = {select:'id,code,name,unit,ncm,unit_price,price_list_note,table_2_unit_price,table_3_unit_price',order:'code.asc',limit:200};
         if (records.length) query.code = 'gt.'+records.at(-1).code;
         page = await productRequest(query);
         records.push(...page);
@@ -4967,6 +4968,7 @@ function openProductCatalog({row,query='',product,table=1}={}) {
   fields.code.value = product?.code || (/^\d{5}$/.test(query.trim())?query.trim():'');
   fields.name.value = product?.name || (/^\d+$/.test(query.trim())?'':productName(query));
   fields.unit.value = product?.unit || 'kg';
+  fields.ncm.value = product?.ncm || '';
   const specific = product?.[productSpecificPriceColumns[table]];
   fields.priceMode.value = specific==null?'calculated':'specific';
   fields.unitPrice.value = productPriceInputValue(table===1?product?.unit_price:specific);
@@ -4987,10 +4989,16 @@ productForm.addEventListener('submit',async event=>{
   const automatic = table!==1 && fields.priceMode.value==='calculated';
   const price = automatic?'':fields.unitPrice.value.trim();
   const priceColumn = productSpecificPriceColumns[table] || 'unit_price';
-  const body = {name:productName(fields.name.value),unit:fields.unit.value,
+  const ncm = fields.ncm.value.trim();
+  const body = {name:productName(fields.name.value),unit:fields.unit.value,ncm:ncm.replaceAll('.','') || null,
     price_list_note:fields.priceListNote.value.trim() || null,
     [priceColumn]:price?Number(price.replace(',','.')):null};
   const error = orderElement('productCatalogError');
+  if (ncm && !/^(?:[0-9]{8}|[0-9]{4}\.[0-9]{2}\.[0-9]{2})$/.test(ncm)) {
+    error.textContent = 'Informe um NCM de oito dígitos.';
+    fields.ncm.focus();
+    return;
+  }
   if (price && !/^\d{1,9}(?:[,.]\d{1,2})?$/.test(price)) {
     error.textContent = 'Informe um preço com até duas casas decimais, por exemplo 55,90.';
     return;
