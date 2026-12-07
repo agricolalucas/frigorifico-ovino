@@ -89,7 +89,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .settlementSheet{min-width:430px}
 .settlementSheet input{width:110px;text-align:right}
 .settlementSheet tfoot{background:#e5f0e8}
-.settlementPayment{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;max-width:480px}
+.settlementPayment{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin-top:12px}
+#settlementPaymentDateHint:empty{display:none}
 #slaughterDraftStatus:empty,#settlementDraftStatus:empty,#slaughterImportPreview:empty{display:none}
 .slaughterImport{display:flex;align-items:end;gap:8px 12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-block:8px}
 .slaughterImport input{max-width:100%}
@@ -853,12 +854,17 @@ function daysFromToday(offset) {
   return dateString(date);
 }
 const carcassStayDays = 5;
+function advanceCalendarDate(start,days) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !Number.isSafeInteger(days) || days<0) return '';
+  const date = new Date(start+'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==start) return '';
+  date.setUTCDate(date.getUTCDate()+days);
+  if (!Number.isFinite(date.getTime())) return '';
+  const result = date.toISOString().slice(0,10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(result)?result:'';
+}
 function carcassStayDate(slaughterDate) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(slaughterDate)) return '';
-  const date = new Date(slaughterDate+'T00:00:00Z');
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==slaughterDate) return '';
-  date.setUTCDate(date.getUTCDate()+carcassStayDays);
-  return date.toISOString().slice(0,10);
+  return advanceCalendarDate(slaughterDate,carcassStayDays);
 }
 function updateSlaughterStayDate() {
   const inputs = fiscalInput();
@@ -1289,12 +1295,67 @@ function settlementSummary(note,includeDraft=false,data=state) {
   return {weights,pending,preview,hasWeight:weights.cuts>0 || weights.carcass>0};
 }
 const settlementSubtotal = (weight,price)=>Math.round(weight*price/1000);
+const settlementDateBases = {
+  slaughter:'Data do abate',issued:'Data de emissão da nota',sale:'Data da venda'
+};
+
+function settlementBaseDates(note,includeDraft=false,data=state) {
+  const {rows} = slaughterReportData(note,undefined,data);
+  const carcasses = new Set(rows.map(({lot})=>lot.code));
+  const soldCodes = new Set(carcasses);
+  for (const lot of data.lots) {
+    if (carcasses.has(lot.parent) || lot.sourceCarcasses?.some(code=>carcasses.has(code))) soldCodes.add(lot.code);
+  }
+  const sales = (data.sales || []).filter(sale=>sale.items?.some(item=>item.lots?.some(lot=>soldCodes.has(lot.code))));
+  const dates = rows.map(({lot})=>lot.slaughterDate);
+  if (includeDraft) {
+    for (const lot of data.liveLots.filter(lot=>lot.purchaseId===note.id)) {
+      const draft = lot.slaughterDraft;
+      if (draft && baysFor(lot).some(slot=>(draft.rows[slot.bay] || []).slice(0,slot.heads).some(row=>{
+        if (!row || row.purpose==='return') return false;
+        const carcass = grams(row.carcass);
+        return carcass>0 && carcass<=grams(row.live);
+      }))) dates.push(draft.date);
+    }
+  }
+  const latest = values=>values.filter(value=>advanceCalendarDate(value,0)).sort().at(-1) || '';
+  return {slaughter:latest(dates),issued:note.issued || '',sale:latest(sales.map(sale=>sale.issued))};
+}
+
+function settlementTermDate(baseDate,days) {
+  return /^\d+$/.test(String(days ?? ''))?advanceCalendarDate(baseDate,Number(days)):'';
+}
+
+function updateSettlementPaymentDate(note,input) {
+  const base = input.settlementDateBase.value;
+  const dates = base?settlementBaseDates(note,true):{};
+  const days = input.settlementDays;
+  const sale = input.settlementSaleDate;
+  const paymentDate = input.settlementPaymentDate;
+  const manualSale = base==='sale' && !dates.sale;
+  days.closest('label').hidden = days.disabled = !base;
+  days.required = Boolean(base);
+  sale.closest('label').hidden = sale.disabled = !manualSale;
+  sale.required = manualSale;
+  paymentDate.readOnly = Boolean(base);
+  paymentDate.required = !base && input.settlementPayment.value===deferredSettlementPayment;
+  const reference = dates[base] || (manualSale?sale.value:'');
+  if (base) paymentDate.value = settlementTermDate(reference,days.value);
+  $('settlementPaymentDateHint').textContent = !base?'':reference?
+    settlementDateBases[base]+': '+dateLabel(reference)+(base==='sale' && dates.sale?' (última venda vinculada).':'.'):
+    manualSale?'Informe a data da venda para calcular o pagamento.':
+    'A data-base será preenchida quando estiver disponível.';
+}
+
 function settlementFields(note) {
   const {weights,pending,preview,hasWeight} = settlementSummary(note,true);
   const saved = note.settlement;
   const draft = note.settlementDraft;
   const payment = draft?.payment ?? saved?.payment;
   const paymentDate = draft?.paymentDate ?? saved?.paymentDate ?? '';
+  const terms = draft?draft.paymentTerms:saved?.paymentTerms;
+  const bases = Object.entries(settlementDateBases).map(([base,label])=>
+    '<option value="'+base+'"'+(base===terms?.base?' selected':'')+'>'+label+'</option>').join('');
   const paymentOptions = [...salePaymentMethods,deferredSettlementPayment].map(method=>'<option'+(method===payment?' selected':'')+'>'+escapeHtml(method)+'</option>').join('');
   return '<input type="hidden" name="settlementNote" value="'+escapeHtml(note.id)+'">'+
     '<p class="formnote"><strong>'+escapeHtml(note.supplier)+'</strong> · Nota '+escapeHtml(note.number+(note.series?' / '+note.series:''))+'</p>'+
@@ -1311,8 +1372,11 @@ function settlementFields(note) {
         '</td><td class="num"><output data-settlement-subtotal="'+kind+'"></output></td></tr>';
     }).join('')+'</tbody><tfoot><tr><th colspan="3">Total do acerto</th><td class="num"><strong id="settlementTotal" aria-live="polite"></strong></td></tr></tfoot></table></div>'+
     '<div class="settlementPayment">'+field('Forma de pagamento','<select name="settlementPayment" required><option value="">Selecione</option>'+paymentOptions+'</select>')+
-    '<label class="field">Data de pagamento'+
-    '<input type="date" name="settlementPaymentDate" value="'+escapeHtml(paymentDate)+'"'+(payment===deferredSettlementPayment?' required':'')+'></label></div>'+
+    field('Contar prazo a partir de','<select name="settlementDateBase"><option value="">Data de pagamento manual</option>'+bases+'</select>')+
+    field('Prazo (dias corridos)','<input type="number" name="settlementDays" min="0" step="1" inputmode="numeric" value="'+escapeHtml(terms?.days ?? '')+'">')+
+    field('Data da venda','<input type="date" name="settlementSaleDate" value="'+escapeHtml(terms?.saleDate || '')+'">')+
+    field('Data de pagamento','<input type="date" name="settlementPaymentDate" aria-describedby="settlementPaymentDateHint" value="'+escapeHtml(paymentDate)+'">')+'</div>'+
+    '<p class="formnote" id="settlementPaymentDateHint" role="status"></p>'+
     '<p class="formnote" id="settlementDraftStatus" role="status">'+(draft?'Rascunho do acerto salvo.':'')+'</p>';
 }
 function updateSettlementTotals() {
@@ -1331,13 +1395,15 @@ function storeSettlementDraft() {
   const input = fiscalInput();
   const note = state.purchases.find(item=>item.id===input.settlementNote.value);
   const payment = input.settlementPayment.value;
-  input.settlementPaymentDate.required = payment===deferredSettlementPayment;
+  updateSettlementPaymentDate(note,input);
+  const base = input.settlementDateBase.value;
+  const paymentTerms = base?{base,days:input.settlementDays.value,saleDate:input.settlementSaleDate.disabled?'':input.settlementSaleDate.value}:undefined;
   const prices = {...note.settlementDraft?.prices};
   for (const [kind] of settlementDestinations) {
     const control = input[kind+'SettlementPrice'];
     if (control) prices[kind] = control.value;
   }
-  note.settlementDraft = {prices,payment,paymentDate:input.settlementPaymentDate.value};
+  note.settlementDraft = {prices,payment,paymentDate:input.settlementPaymentDate.value,paymentTerms};
   persistState(state);
   $('settlementDraftStatus').textContent = storageWarning || 'Rascunho do acerto salvo.';
 }
@@ -1349,9 +1415,21 @@ function saveProducerSettlement(fields,date) {
   const payment = fields.get('settlementPayment');
   const atTerm = payment===deferredSettlementPayment;
   if (!atTerm && !salePaymentMethods.includes(payment)) return 'Selecione a forma de pagamento.';
-  const paymentDate = fields.get('settlementPaymentDate') || '';
+  const base = fields.get('settlementDateBase') || '';
+  let paymentDate = fields.get('settlementPaymentDate') || '';
+  let paymentTerms;
+  if (base) {
+    if (!Object.hasOwn(settlementDateBases,base)) return 'Confira a data-base do prazo.';
+    const dates = settlementBaseDates(note);
+    const saleDate = base==='sale' && !dates.sale?fields.get('settlementSaleDate') || '':'';
+    const reference = dates[base] || saleDate;
+    const days = fields.get('settlementDays');
+    paymentDate = settlementTermDate(reference,days);
+    if (!paymentDate) return 'Informe uma data-base válida e o prazo em dias inteiros. Use 0 para pagar no mesmo dia.';
+    paymentTerms = {base,days:Number(days),saleDate};
+  }
   if (atTerm && !paymentDate) return 'Selecione a data de pagamento do acerto a prazo.';
-  if (paymentDate && !carcassStayDate(paymentDate)) return 'Confira a data de pagamento do acerto.';
+  if (paymentDate && !advanceCalendarDate(paymentDate,0)) return 'Confira a data de pagamento do acerto.';
   const prices = Object.fromEntries(settlementDestinations.map(([kind])=>[kind,weights[kind]>0?cents(fields.get(kind+'SettlementPrice')):0]));
   if (settlementDestinations.some(([kind])=>weights[kind]>0 && (!Number.isSafeInteger(prices[kind]) || prices[kind]<=0))) {
     return 'Informe o preço por kg de cada destino com peso abatido.';
@@ -1359,7 +1437,7 @@ function saveProducerSettlement(fields,date) {
   const subtotals = Object.fromEntries(settlementDestinations.map(([kind])=>[kind,settlementSubtotal(weights[kind],prices[kind])]));
   const total = subtotals.cuts+subtotals.carcass;
   if (!Number.isSafeInteger(total)) return 'Confira os valores do acerto.';
-  const settlement = {weights,prices,subtotals,total,payment,paymentDate,savedAt:date};
+  const settlement = {weights,prices,subtotals,total,payment,paymentDate,paymentTerms,savedAt:date};
   const {settlementDraft,...savedNote} = note;
   persistState({...state,purchases:state.purchases.map(item=>item.id===note.id?{...savedNote,settlement}:item)});
 }
@@ -2484,6 +2562,7 @@ function openPurchaseForm(selected,previous) {
   if (mode==='settlement') {
     const note = state.purchases.find(item=>item.id===selected);
     $('formContent').innerHTML = settlementFields(note);
+    updateSettlementPaymentDate(note,fiscalInput());
     updateSettlementTotals();
     updateSettlementSubmit(note);
   }
@@ -2524,6 +2603,7 @@ function showSlaughterTab(tab) {
     const lot = state.liveLots.find(item=>item.code===fiscalInput().liveLot.value);
     const note = state.purchases.find(item=>item.id===lot.purchaseId);
     $('slaughterFinancePane').innerHTML = settlementFields(note);
+    updateSettlementPaymentDate(note,fiscalInput());
     updateSettlementTotals();
     updateSettlementSubmit(note);
   } else submit.disabled = false;
@@ -2647,11 +2727,14 @@ function saveSlaughterEdit(next,fields) {
   }
   const saved = note.settlement;
   if (!saved) return;
+  if (saved.paymentTerms?.base==='slaughter') {
+    saved.paymentDate = settlementTermDate(settlementBaseDates(note,false,next).slaughter,saved.paymentTerms.days);
+  }
   const {weights} = settlementSummary(note,false,next);
   if (settlementDestinations.some(([kind])=>weights[kind]>0 && !(saved.prices[kind]>0))) {
     note.settlementDraft ??= {
       prices:Object.fromEntries(Object.entries(saved.prices).filter(([,price])=>price>0).map(([kind,price])=>[kind,(price/100).toFixed(2)])),
-      payment:saved.payment,paymentDate:saved.paymentDate || ''
+      payment:saved.payment,paymentDate:saved.paymentDate || '',paymentTerms:saved.paymentTerms
     };
     delete note.settlement;
     return;
@@ -3540,7 +3623,7 @@ $('form').addEventListener('input',event=>{
     updateSettlementTotals();
     storeSettlementDraft();
   }
-  if (event.target.name==='settlementPaymentDate') storeSettlementDraft();
+  if (['settlementPaymentDate','settlementDays','settlementSaleDate'].includes(event.target.name)) storeSettlementDraft();
   if (event.target.name==='slaughterDate') {
     updateSlaughterStayDate();
     storeSlaughterDraft();
@@ -3556,7 +3639,7 @@ $('form').addEventListener('input',event=>{
   if (event.target.name==='accessKey' && /^\d(?:[\d .-]*\d)?$/.test(event.target.value.trim()) && digits(event.target.value).length===44) useKey(false);
 });
 $('form').addEventListener('change',event=>{
-  if (event.target.name==='settlementPayment') storeSettlementDraft();
+  if (['settlementPayment','settlementDateBase'].includes(event.target.name)) storeSettlementDraft();
   if (mode==='slaughter' && event.target.name==='chamber') storeSlaughterDraft();
   if (event.target.name==='slaughterPurpose') {
     const row = event.target.closest('tr');
