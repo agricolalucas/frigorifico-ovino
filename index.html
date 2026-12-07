@@ -654,6 +654,17 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="formfooter"><button type="button" id="cancelPaymentTerm">Cancelar</button><button type="submit" id="savePaymentTerm" class="primary">Salvar condição</button></div>
 </form>
 </dialog>
+<dialog id="productCatalogPdfDialog" aria-labelledby="productCatalogPdfTitle">
+<div class="dialoghead"><h2 id="productCatalogPdfTitle">Gerar catálogo em PDF</h2><button type="button" id="closeProductCatalogPdf" aria-label="Fechar">✕</button></div>
+<form id="productCatalogPdfForm">
+<label class="field">Contato no catálogo
+<select name="contact">
+<option>(65) 99251-8489</option>
+<option>(66) 8425-0284</option>
+</select></label>
+<div class="formfooter"><button class="primary" type="submit">Baixar PDF</button></div>
+</form>
+</dialog>
 <dialog class="wide" id="productCatalogDialog" aria-labelledby="productCatalogTitle">
 <div class="dialoghead"><h2 id="productCatalogTitle">Novo produto</h2><button type="button" id="closeProductCatalog" aria-label="Fechar cadastro do produto">✕</button></div>
 <form id="productCatalogForm">
@@ -4583,7 +4594,7 @@ const catalogPhotoNames = [
   ['carne moida s tempero para hamburguer','carne moida sem tempero para hamburguer']
 ];
 
-function productCatalogPdfBytes(products,tableName,artwork) {
+function productCatalogPdfBytes(products,tableName,artwork,contact) {
   const colors = {background:'0.055 0.047 0.043',card:'0.105 0.083 0.078',wine:'0.25 0.09 0.085',
     border:'0.31 0.22 0.18',gold:'0.82 0.61 0.35',white:'0.98 0.95 0.92',muted:'0.76 0.70 0.66'};
   const pages = [];
@@ -4624,7 +4635,7 @@ function productCatalogPdfBytes(products,tableName,artwork) {
     rectangle(29,58,537,91,'wine');
     rectangle(29,58,537,91,'gold',true);
     text('FAÇA SEU PEDIDO',45,125,10,{font:'Bold',color:'gold'});
-    text('(65) 99251-8489',45,99,22,{font:'Bold'});
+    text(contact,45,99,22,{font:'Bold'});
     text('Ligue e encomende seus cortes de cordeiro.',45,77,9,{color:'muted'});
     text('SIGA A FRIGOVINO',371,121,9,{font:'Bold',color:'gold'});
     text('@frigovinooficial',371,97,10);
@@ -4662,7 +4673,7 @@ function productCatalogPdfBytes(products,tableName,artwork) {
     }
     const nameBaseline = photo>=0?nameTop:Math.max(nameTop,y+92+(lines.length-1)*lineHeight/2);
     lines.forEach((line,i)=>text(line,center,nameBaseline-i*lineHeight,fontSize,{font:'Serif',center:true}));
-    text(product.code,center,y+29,8,{color:'muted',center:true});
+    text('Cód. '+product.code,center,y+29,9,{font:'Bold',color:'muted',center:true});
     const price = product.unit_price==null ? 'Sob consulta' : orderMoney.format(product.unit_price)+' / '+product.unit;
     const priceSize = Math.min(11,11*(cardWidth-10)/orderPdfTextWidth(price,11,'bold'));
     text(price,center,y+12,priceSize,{font:'Bold',color:'gold',center:true});
@@ -5457,12 +5468,12 @@ orderElement('registerProductFromOrder').addEventListener('click',()=>{
   openProductCatalog({row,query:row.querySelector('[name=product]').value});
 });
 productListSearch.addEventListener('input',renderProductCatalog);
-async function downloadCatalogPdf(event) {
-  const button = event.currentTarget;
-  const illustrated = button.id==='downloadProductCatalog';
+async function downloadCatalogPdf(button,contact='') {
+  const illustrated = Boolean(contact);
   const title = illustrated?'Catálogo de Produtos':'Lista de Preços';
   const table = selectedPriceTable;
   button.disabled = true;
+  productStatus.textContent = 'Gerando PDF…';
   try {
     await refreshProductCatalog();
     if (table!==1) await loadPriceTablePercentages();
@@ -5478,20 +5489,32 @@ async function downloadCatalogPdf(event) {
       const response = await fetch('catalogo-frigovino.jpg');
       if (!response.ok) throw new Error('Fotos do catálogo indisponíveis.');
       const artwork = encodeMimeBytes(new Uint8Array(await response.arrayBuffer()));
-      pdf = productCatalogPdfBytes(products,tableName,artwork);
+      pdf = productCatalogPdfBytes(products,tableName,artwork,contact);
     } else {
       pdf = priceListPdfBytes(products,tableName);
     }
-    saveOrderFile(pdf,'FrigOvino - '+title+' - '+tableName+'.pdf','application/pdf');
+    const contactSuffix = illustrated?' - '+contact.replace(/[()]/g,'').replace(' ','-'):'';
+    saveOrderFile(pdf,'FrigOvino - '+title+' - '+tableName+contactSuffix+'.pdf','application/pdf');
+    productStatus.textContent = '';
   } catch {
     productStatus.textContent = 'Não foi possível gerar o PDF. Tente novamente.';
   } finally {
     button.disabled = false;
   }
 }
-for (const button of ['downloadPriceList','downloadProductCatalog']) {
-  orderElement(button).addEventListener('click',downloadCatalogPdf);
-}
+const catalogPdfButton = orderElement('downloadProductCatalog');
+const catalogPdfDialog = orderElement('productCatalogPdfDialog');
+const catalogPdfForm = orderElement('productCatalogPdfForm');
+catalogPdfButton.addEventListener('click',()=>catalogPdfDialog.showModal());
+orderElement('closeProductCatalogPdf').addEventListener('click',()=>catalogPdfDialog.close());
+catalogPdfForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const contact = catalogPdfForm.elements.contact.value;
+  if (!contact || catalogPdfButton.disabled) return;
+  catalogPdfDialog.close();
+  void downloadCatalogPdf(catalogPdfButton,contact);
+});
+orderElement('downloadPriceList').addEventListener('click',event=>void downloadCatalogPdf(event.currentTarget));
 productListRows.addEventListener('click',event=>{
   const edit = event.target.closest('[data-catalog-edit]');
   if (!edit) return;
