@@ -660,10 +660,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <form id="productCatalogPdfForm">
 <label class="field">Contato no catálogo
 <select name="contact">
-<option>(65) 99251-8489</option>
-<option>(66) 98425-0284</option>
+<option data-catalog-file="Catalogo-FrigOvino-65-99251-8489.pdf">(65) 99251-8489</option>
+<option data-catalog-file="Catalogo-FrigOvino-Com-Codigos.pdf">(66) 98425-0284</option>
 </select></label>
-<div class="formfooter"><a class="catalogPdfDownload" href="Catalogo-FrigOvino-Com-Codigos.pdf" download>Baixar catálogo oficial (66)</a><button class="primary" type="submit">Gerar PDF</button></div>
+<div class="formfooter"><a id="downloadOfficialCatalog" class="catalogPdfDownload" href="Catalogo-FrigOvino-65-99251-8489.pdf" download>Baixar catálogo oficial</a><button class="primary" type="submit">Gerar PDF</button></div>
 </form>
 </dialog>
 <dialog class="wide" id="productCatalogDialog" aria-labelledby="productCatalogTitle">
@@ -5506,11 +5506,20 @@ async function downloadCatalogPdf(button,contact='') {
 const catalogPdfButton = orderElement('downloadProductCatalog');
 const catalogPdfDialog = orderElement('productCatalogPdfDialog');
 const catalogPdfForm = orderElement('productCatalogPdfForm');
-catalogPdfButton.addEventListener('click',()=>catalogPdfDialog.showModal());
+const catalogPdfContact = catalogPdfForm.elements.contact;
+const officialCatalogLink = orderElement('downloadOfficialCatalog');
+function updateOfficialCatalogLink() {
+  officialCatalogLink.href = catalogPdfContact.selectedOptions[0].dataset.catalogFile;
+}
+catalogPdfContact.addEventListener('change',updateOfficialCatalogLink);
+catalogPdfButton.addEventListener('click',()=>{
+  updateOfficialCatalogLink();
+  catalogPdfDialog.showModal();
+});
 orderElement('closeProductCatalogPdf').addEventListener('click',()=>catalogPdfDialog.close());
 catalogPdfForm.addEventListener('submit',event=>{
   event.preventDefault();
-  const contact = catalogPdfForm.elements.contact.value;
+  const contact = catalogPdfContact.value;
   if (!contact || catalogPdfButton.disabled) return;
   catalogPdfDialog.close();
   void downloadCatalogPdf(catalogPdfButton,contact);
