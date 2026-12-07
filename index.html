@@ -328,8 +328,6 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-entry .product-pick .buyer-options [role=option]{display:block}
 .order-entry .product-pick .buyer-options small{margin-left:8px}
 .order-entry td{vertical-align:top}
-.order-price-table{max-width:340px;margin-bottom:8px}
-#orderPriceTableStatus:empty{display:none}
 #productCatalogError:empty{display:none}
 #productsRegistry .price-table-picker{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 8px}
 #productsRegistry .price-table-picker [aria-pressed="true"]{background:var(--green);color:white;border-color:var(--green)}
@@ -522,7 +520,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="catalogPriceTableError" class="order-message" role="alert"></p>
 <div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
 <p id="productCatalogStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th scope="col" class="num">Preço unit. (R$)</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th scope="col" class="num" id="catalogProductPriceHeading">Preço unit. (R$)</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
 </section>
 <section id="sales" hidden>
 <div class="salesTotals" id="salesTotals" aria-label="Resumo financeiro das vendas" role="group"></div>
@@ -627,9 +625,6 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="orderPaymentStatus" role="status"></p><div id="orderPaymentPreview" aria-live="polite"></div></div>
 </div></fieldset>
 <fieldset><legend>Produtos</legend>
-<label class="field order-price-table" for="orderPriceTable">Tabela de preços
-<select id="orderPriceTable" required aria-describedby="orderPriceTableStatus"><option value="">Selecione a tabela</option></select></label>
-<p id="orderPriceTableStatus" class="formnote" role="status"></p>
 <div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th>Quantidade</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
 <div class="order-toolbar order-total"><div class="actions"><button type="button" id="addSalesOrderItem">+ Adicionar item</button><button type="button" id="registerProductFromOrder">+ Cadastrar produto</button></div><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
 </fieldset>
@@ -657,7 +652,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label class="field">Código do produto<input name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="Ex. 00101" required aria-describedby="productCodeHelp"><small id="productCodeHelp">Informe os cinco dígitos, incluindo os zeros à esquerda.</small></label>
 <label class="field">Unidade<select name="unit" required><option value="kg">kg</option><option value="un">un</option><option value="cx">cx</option></select></label>
 <label class="field order-full">Descrição do produto<input name="name" maxlength="160" required></label>
-<label class="field">Preço base por unidade (R$)<input name="unitPrice" inputmode="decimal" maxlength="13" placeholder="Ex. 55,90"></label>
+<label class="field" id="productPriceModeField" hidden>Tipo de preço
+<select name="priceMode"><option value="calculated">Calculado pelo percentual</option><option value="specific">Preço específico do produto</option></select>
+</label>
+<label class="field"><span id="productUnitPriceLabel">Preço por unidade (R$)</span><input name="unitPrice" inputmode="decimal" maxlength="13" placeholder="Ex. 55,90" aria-describedby="productPriceHelp"><small id="productPriceHelp"></small></label>
 <label class="field order-full">Detalhe na lista de preços (opcional)<input name="priceListNote" maxlength="180"></label>
 </div>
 <p class="error" id="productCatalogError" role="alert"></p>
@@ -3684,11 +3682,6 @@ async function restoreAdminSession() {
 const orderElement = id => document.getElementById(id);
 const orderForm = orderElement('salesOrderForm');
 const orderItems = orderElement('salesOrderItems');
-const orderPriceTable = orderElement('orderPriceTable');
-const orderPriceTableStatus = orderElement('orderPriceTableStatus');
-const orderPriceReady = () => Boolean(orderPriceTable.value && orderPriceTable.value===orderPricing?.table);
-let orderPricing;
-let orderPricingRequest = 0;
 const orderDialog = orderElement('salesOrderDialog');
 const detailDialog = orderElement('orderDetailDialog');
 const orderMoney = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
@@ -3831,15 +3824,13 @@ function updateOrderTotal() {
     const qty = row.querySelector('[name=qty]');
     const unit = row.querySelector('[name=unit]').value;
     const price = row.querySelector('[name=price]');
-    row.querySelector('[name=product]').disabled = !orderPriceReady();
     qty.min = qty.step = unit==='kg'?'0.001':'1';
     const subtotal = orderLineCents(Number(qty.value),Number(price.value));
     row.querySelector('output').value = orderMoney.format(subtotal/100);
     row.querySelector('button').disabled = orderItems.rows.length<=1;
     total += subtotal;
   }
-  orderElement('addSalesOrderItem').disabled = !orderPriceReady() || orderItems.rows.length>=50;
-  orderElement('registerProductFromOrder').disabled = !orderPriceReady();
+  orderElement('addSalesOrderItem').disabled = orderItems.rows.length>=50;
   orderElement('salesOrderTotal').value = orderMoney.format(total/100);
 }
 
@@ -3853,11 +3844,6 @@ async function saveSalesOrder(event) {
   event.preventDefault();
   if (savingOrder) return;
   const message = orderElement('salesOrderError');
-  if ((!editingSalesOrder || orderPriceTable.value) && !orderPriceReady()) {
-    message.textContent = 'Selecione uma tabela de preços para continuar.';
-    orderPriceTable.focus();
-    return;
-  }
   const values = new FormData(orderForm);
   const body = Object.fromEntries(['address','payment_id','delivery','notes'].map(name=>[name,values.get(name).trim()]));
   const editing = editingSalesOrder;
@@ -4697,6 +4683,7 @@ let catalogProducts = [];
 let catalogLoad;
 let productDialogRow;
 let productBeingEdited;
+let productDialogPriceTable = 1;
 let savingCatalogProduct = false;
 
 const priceTableForm = orderElement('catalogPriceTableForm');
@@ -4721,41 +4708,15 @@ function selectedTablePercent(table=selectedPriceTable) {
   return table===1?0:priceTablePercentages?.get(table);
 }
 
+const productSpecificPriceColumns = {2:'table_2_unit_price',3:'table_3_unit_price'};
+
+function catalogUnitPrice(product,table,percent=selectedTablePercent(table)) {
+  return product[productSpecificPriceColumns[table]] ?? tablePrice(product.unit_price,percent);
+}
+
 function priceTableName(table) {
   return priceTableChoices.querySelector('[data-price-table="'+table+'"]').textContent.trim();
 }
-
-for (const button of priceTableChoices.querySelectorAll('[data-price-table]')) {
-  orderPriceTable.add(new Option(button.textContent.trim(),button.dataset.priceTable));
-}
-
-orderPriceTable.addEventListener('change',async ()=>{
-  const request = ++orderPricingRequest;
-  const table = orderPriceTable.value;
-  if (!table && orderPricing) orderPriceTable.value = orderPricing.table;
-  if (!table || orderPriceReady()) {
-    orderPriceTableStatus.textContent = '';
-    updateOrderTotal();
-    return;
-  }
-  orderPriceTableStatus.textContent = 'Carregando tabela de preços…';
-  updateOrderTotal();
-  try {
-    if (table!=='1') await loadPriceTablePercentages();
-    if (request!==orderPricingRequest || !orderDialog.open) return;
-    orderPricing = {table,percent:selectedTablePercent(Number(table))};
-    for (const row of orderItems.rows) {
-      const product = selectionForOrderRow.get(row);
-      if (product?.priceFromTable) fillOrderProductPrice(row,product);
-    }
-    orderPriceTableStatus.textContent = '';
-  } catch {
-    if (request!==orderPricingRequest || !orderDialog.open) return;
-    orderPriceTable.value = orderPricing?.table || '';
-    orderPriceTableStatus.textContent = 'Não foi possível carregar a tabela de preços. Selecione-a novamente.';
-  }
-  updateOrderTotal();
-});
 
 function renderPriceTableControls() {
   const percent = selectedTablePercent();
@@ -4840,14 +4801,17 @@ function findCatalogProducts(value) {
 
 function renderProductCatalog() {
   if (!productListRows.isConnected) return;
-  const percent = selectedTablePercent();
+  const table = selectedPriceTable;
+  const percent = selectedTablePercent(table);
+  orderElement('catalogProductPriceHeading').textContent = 'Preço unit. (R$) · '+priceTableName(table);
   const products = findCatalogProducts(productListSearch.value);
   const editable = activeSession?.role==='admin';
   productListRows.innerHTML = products.map(product=>{
-    const price = tablePrice(product.unit_price,percent);
+    const price = catalogUnitPrice(product,table,percent);
+    const specific = product[productSpecificPriceColumns[table]]!=null;
     return '<tr><td><strong>'+orderEsc(product.code)+
     '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.unit)+'</td>'+
-    '<td class="num">'+(price==null?'—':orderMoney.format(price))+'</td>'+
+    '<td class="num">'+(price==null?'—':orderMoney.format(price))+(specific?'<br><small class="muted">Preço específico</small>':'')+'</td>'+
     (editable?'<td><button type="button" class="redirect" data-catalog-edit="'+orderEsc(product.id)+'">Editar</button></td>':'')+
     '</tr>';
   }).join('') || '<tr><td colspan="'+(editable?5:4)+'" class="emptyrow">Nenhum produto encontrado.</td></tr>';
@@ -4861,7 +4825,7 @@ async function refreshProductCatalog() {
       const records = [];
       let page;
       do {
-        const query = {select:'id,code,name,unit,unit_price,price_list_note',order:'code.asc',limit:200};
+        const query = {select:'id,code,name,unit,unit_price,price_list_note,table_2_unit_price,table_3_unit_price',order:'code.asc',limit:200};
         if (records.length) query.code = 'gt.'+records.at(-1).code;
         page = await productRequest(query);
         records.push(...page);
@@ -4877,19 +4841,11 @@ async function refreshProductCatalog() {
   return catalogLoad;
 }
 
-function fillOrderProductPrice(row,product) {
-  const input = row.querySelector('[name=price]');
-  const price = tablePrice(product.unit_price,orderPricing.percent);
-  input.value = price ?? '';
-  input.placeholder = price==null?'Sem preço':'';
-}
-
-function chooseCatalogProduct(row,product,priceFromTable=true) {
-  selectionForOrderRow.set(row,{...product,priceFromTable});
+function chooseCatalogProduct(row,product) {
+  selectionForOrderRow.set(row,product);
   row.querySelector('[name=product]').value = product.name;
   row.querySelector('[name=code]').value = product.code;
   row.querySelector('[name=unit]').value = product.unit;
-  if (priceFromTable) fillOrderProductPrice(row,product);
   productLookup.get(row).close();
   updateOrderTotal();
 }
@@ -4914,10 +4870,10 @@ function orderProductPicker(row) {
   async function show() {
     const request = ++searching;
     const value = productName(input.value);
-    if (!orderPriceReady() || selectionForOrderRow.has(row)) return;
+    if (selectionForOrderRow.has(row)) return;
     try {
       if (catalogLoad || catalogProducts.length===0) await refreshProductCatalog();
-      if (request!==searching || !orderPriceReady()) return;
+      if (request!==searching) return;
     } catch {
       if (request===searching) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
       return;
@@ -4927,17 +4883,14 @@ function orderProductPicker(row) {
     if (activeSession?.role==='admin' && value && !matches.some(product=>product.code===value || buyerSearchKey(product.name)===buyerSearchKey(value))) results.push(null);
     active = -1;
     input.removeAttribute('aria-activedescendant');
-    choices.innerHTML = results.map((product,index)=>{
-      const price = product ? tablePrice(product.unit_price,orderPricing.percent) : null;
-      const description = product ? '<strong>'+orderEsc(product.name)+'</strong><small>'+orderEsc(product.code)+
-        ' · '+(price==null?'Sem preço cadastrado':orderEsc(orderMoney.format(price)))+'</small>' : '<strong>+ Cadastrar produto</strong>';
-      return '<div role="option" aria-selected="false" id="'+id+'-'+index+'" data-index="'+index+'">'+description+'</div>';
-    }).join('');
+    choices.innerHTML = results.map((product,index)=>'<div role="option" aria-selected="false" id="'+id+'-'+
+      index+'" data-index="'+index+'">'+(product?'<strong>'+orderEsc(product.name)+'</strong><small>'+orderEsc(product.code)+'</small>':
+        '<strong>+ Cadastrar produto</strong>')+'</div>').join('');
     choices.hidden = results.length===0;
     input.setAttribute('aria-expanded',String(results.length>0));
   }
   function choose(index) {
-    if (!orderPriceReady() || index<0 || index>=results.length) return;
+    if (index<0 || index>=results.length) return;
     const product = results[index];
     if (product) {
       chooseCatalogProduct(row,product);
@@ -4954,9 +4907,6 @@ function orderProductPicker(row) {
     selectionForOrderRow.delete(row);
     row.querySelector('[name=code]').value = '';
     row.querySelector('[name=unit]').value = '';
-    const price = row.querySelector('[name=price]');
-    price.value = '';
-    price.placeholder = '';
     void show();
   });
   picker.addEventListener('focusout',event=>{if (!picker.contains(event.relatedTarget)) close();});
@@ -4987,17 +4937,40 @@ function orderProductPicker(row) {
   return input;
 }
 
-function openProductCatalog({row,query='',product}={}) {
+const productPriceInputValue = price => price==null?'':Number(price).toFixed(2).replace('.',',');
+
+function renderProductPriceMode() {
+  const fields = productForm.elements;
+  const table = productDialogPriceTable;
+  const isBase = table===1;
+  const automatic = !isBase && fields.priceMode.value==='calculated';
+  const calculated = isBase?null:tablePrice(productBeingEdited.unit_price,selectedTablePercent(table));
+  orderElement('productPriceModeField').hidden = isBase;
+  orderElement('productUnitPriceLabel').textContent = 'Preço unit. (R$) · '+priceTableName(table);
+  orderElement('productPriceHelp').textContent = isBase?'Preço base para o cálculo das demais tabelas.':
+    calculated==null?'Preço pelo percentual da tabela indisponível.':'Preço pelo percentual da tabela: '+orderMoney.format(calculated)+'.';
+  fields.unitPrice.readOnly = automatic;
+  fields.unitPrice.required = !isBase && !automatic;
+  if (automatic) fields.unitPrice.value = productPriceInputValue(calculated);
+}
+
+productForm.elements.priceMode.addEventListener('change',renderProductPriceMode);
+
+function openProductCatalog({row,query='',product,table=1}={}) {
   if (activeSession?.role!=='admin') return;
   productDialogRow = row;
   productBeingEdited = product;
+  productDialogPriceTable = table;
   productForm.reset();
   const fields = productForm.elements;
   fields.code.readOnly = Boolean(product);
   fields.code.value = product?.code || (/^\d{5}$/.test(query.trim())?query.trim():'');
   fields.name.value = product?.name || (/^\d+$/.test(query.trim())?'':productName(query));
   fields.unit.value = product?.unit || 'kg';
-  fields.unitPrice.value = product?.unit_price==null?'':Number(product.unit_price).toFixed(2).replace('.',',');
+  const specific = product?.[productSpecificPriceColumns[table]];
+  fields.priceMode.value = specific==null?'calculated':'specific';
+  fields.unitPrice.value = productPriceInputValue(table===1?product?.unit_price:specific);
+  renderProductPriceMode();
   fields.priceListNote.value = product?.price_list_note || '';
   orderElement('productCatalogTitle').textContent = product?'Editar produto':'Novo produto';
   orderElement('saveProductCatalog').textContent = row?'Salvar e usar no pedido':'Salvar produto';
@@ -5008,11 +4981,15 @@ function openProductCatalog({row,query='',product}={}) {
 
 productForm.addEventListener('submit',async event=>{
   event.preventDefault();
-  if (savingCatalogProduct) return;
+  if (savingCatalogProduct || activeSession?.role!=='admin') return;
   const fields = productForm.elements;
-  const price = fields.unitPrice.value.trim();
+  const table = productDialogPriceTable;
+  const automatic = table!==1 && fields.priceMode.value==='calculated';
+  const price = automatic?'':fields.unitPrice.value.trim();
+  const priceColumn = productSpecificPriceColumns[table] || 'unit_price';
   const body = {name:productName(fields.name.value),unit:fields.unit.value,
-    unit_price:price?Number(price.replace(',','.')):null,price_list_note:fields.priceListNote.value.trim() || null};
+    price_list_note:fields.priceListNote.value.trim() || null,
+    [priceColumn]:price?Number(price.replace(',','.')):null};
   const error = orderElement('productCatalogError');
   if (price && !/^\d{1,9}(?:[,.]\d{1,2})?$/.test(price)) {
     error.textContent = 'Informe um preço com até duas casas decimais, por exemplo 55,90.';
@@ -5052,7 +5029,6 @@ for (const id of ['closeProductCatalog','cancelProductCatalog']) orderElement(id
 });
 orderElement('newCatalogProduct').addEventListener('click',()=>openProductCatalog());
 orderElement('registerProductFromOrder').addEventListener('click',()=>{
-  if (!orderPriceReady()) return;
   let row = [...orderItems.rows].find(item=>!selectionForOrderRow.has(item) && item.querySelector('[name=product]').value.trim());
   row ||= [...orderItems.rows].find(item=>!selectionForOrderRow.has(item));
   if (!row && orderItems.rows.length<50) {
@@ -5076,7 +5052,7 @@ orderElement('downloadPriceList').addEventListener('click',async event=>{
       return;
     }
     const percent = selectedTablePercent(table);
-    const products = catalogProducts.map(product=>({...product,unit_price:tablePrice(product.unit_price,percent)}));
+    const products = catalogProducts.map(product=>({...product,unit_price:catalogUnitPrice(product,table,percent)}));
     const tableName = priceTableName(table);
     saveOrderFile(priceListPdfBytes(products,tableName),'FrigOvino - Lista de Preços - '+tableName+'.pdf','application/pdf');
   } catch {
@@ -5089,7 +5065,7 @@ productListRows.addEventListener('click',event=>{
   const edit = event.target.closest('[data-catalog-edit]');
   if (!edit) return;
   const product = catalogProducts.find(item=>item.id===edit.dataset.catalogEdit);
-  if (product) openProductCatalog({product});
+  if (product) openProductCatalog({product,table:selectedPriceTable});
 });
 
 const emailPurposeLabels = {commercial:'Comercial',financial:'Financeiro',general:'Geral'};
@@ -5464,10 +5440,6 @@ function prepareOrderForm(order) {
   selectedBuyer = undefined;
   closeBuyerChoices();
   orderForm.reset();
-  orderPricing = undefined;
-  orderPricingRequest++;
-  orderPriceTable.required = !order;
-  orderPriceTableStatus.textContent = '';
   orderElement('buyerSearchStatus').textContent = '';
   orderItems.replaceChildren();
   orderElement('salesOrderError').textContent = '';
@@ -5512,7 +5484,7 @@ async function openOrderEditor(order) {
       const code = row.querySelector('[name=code]').value;
       const match = catalogProducts.find(product=>code?product.code===code:
         buyerSearchKey(product.name)===buyerSearchKey(name) && product.unit===row.querySelector('[name=unit]').value);
-      if (match) chooseCatalogProduct(row,match,false);
+      if (match) chooseCatalogProduct(row,match);
     }
     if (!paymentPicker.value) renderPaymentTerms(order.payment_id || 'legacy');
   } finally {
