@@ -363,6 +363,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #supplierForm .registry-identity>.fields>label{grid-column:1/-1}
 #supplierForm #supplierStatus:empty{display:none}
 #supplierFields>label,#supplierForm fieldset{min-width:0}
+.registry-cep{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 6px;min-width:0}
+.registry-cep input{width:100%;min-width:0}
+.registry-cep button{white-space:nowrap}
+#registryCepStatus{grid-column:1/-1;color:var(--muted)}
+#registryCepStatus:empty{display:none}
 #supplierFields>label:has(>input[name=address]){grid-column:1/-1}
 @media(min-width:900px){
   #supplierForm .registry-identity{grid-template-columns:minmax(200px,1fr) minmax(0,2.5fr)}
@@ -1473,6 +1478,7 @@ function renderSuppliers() {
 function fillSupplierForm(record) {
   const inputs = $('supplierForm').elements;
   for (const [name] of supplierFields) inputs[name].value = record[name] || '';
+  hydrateRegistryAddress(inputs);
   inputs.farms.value = (record.farms || []).join('\n');
   fillRegistryEmails(record);
   fillRegistryContacts(record);
@@ -1567,6 +1573,7 @@ function applyInvoiceIssuer(issuer) {
   inputs.doc.value = doc;
   $('lookupSupplier').disabled = validCpf(doc);
   for (const [name] of supplierFields) if (issuer[name]) inputs[name].value = issuer[name];
+  hydrateRegistryAddress(inputs);
   importRegistryEmail(issuer.email);
   importRegistryPhone(issuer.phone);
   supplierStatus('Dados do emitente preenchidos pelo XML. Confira e salve o fornecedor.');
@@ -1611,6 +1618,7 @@ async function lookupSupplierRecord() {
       return;
     }
     for (const [name,value] of Object.entries(company)) if (value) inputs[name].value = value;
+    hydrateRegistryAddress(inputs);
     importRegistryEmail(company.email);
     importRegistryPhone(company.phone);
     status('Dados preenchidos. Confira a inscrição estadual e informe as fazendas de origem.');
@@ -3437,7 +3445,7 @@ $('chamberFilter').addEventListener('change',renderLots);
 $('statusFilter').addEventListener('change',renderLots);
 $('supplierFields').innerHTML = registryAddressFields.map(purchaseField).join('')+
   '<div class="field full" id="registryFarms" hidden>'+field('Fazendas de origem (uma por linha)','<textarea name="farms" rows="3" maxlength="2000"></textarea>')+'</div>';
-configureRegistryStreet();
+configureRegistryAddress();
 $('supplierQuery').addEventListener('input',renderSuppliers);
 $('supplierForm').addEventListener('submit',saveRegistryRecord);
 $('supplierDialog').addEventListener('cancel',event=>{if (savingRegistryBuyer) event.preventDefault();});
@@ -4694,6 +4702,7 @@ function openRepresentativeRegistry(name,fromOrder=true,buyer) {
   const fields = sharedRegistryForm.elements;
   fields.registryRole.value = 'customer';
   for (const [key] of supplierFields) fields[key].value = record[key] || '';
+  hydrateRegistryAddress(fields);
   fields.name.value = name;
   fields.doc.value = record.doc || '';
   orderElement('lookupSupplier').disabled = false;
@@ -4711,7 +4720,7 @@ function initRepresentativeRegistry() {
   for (const option of fields.registryRole.options) option.disabled = option.value!=='customer';
   orderElement('supplierFields').innerHTML = registryAddressFields.map(([name,label,type])=>
     '<label>'+label+'<input name="'+name+'" maxlength="300"'+(type==='required'?' required':'')+'></label>').join('');
-  configureRegistryStreet();
+  configureRegistryAddress();
   openBuyerRegistryFromOrder = openRepresentativeRegistry;
   const status = (message,error=false)=>{
     const node = orderElement('supplierStatus');
@@ -4730,6 +4739,7 @@ function initRepresentativeRegistry() {
       if (!sharedRegistry.open || normalizeDocument(fields.doc.value)!==doc) return;
       if (!company) return status('CNPJ não encontrado. Confira os dados informados.',true);
       for (const [name,value] of Object.entries(company)) if (value) fields[name].value = value;
+      hydrateRegistryAddress(fields);
       importRegistryEmail(company.email);
       importRegistryPhone(company.phone);
       status('Dados preenchidos. Confira o cadastro antes de salvar.');
@@ -5293,10 +5303,129 @@ function setOrderEmailRecipients(doc,recipients) {
   refreshOrderEmailTarget();
 }
 
-function configureRegistryStreet() {
-  const street = orderElement('supplierForm').elements.street;
-  street.placeholder = 'Rua, avenida, estrada ou rodovia';
-  street.autocomplete = 'address-line1';
+const registryAddressParts = ['street','number','extra','district','city','uf','zip'];
+let registryCepLookup;
+
+function completeRegistryAddress(fields,replace=false) {
+  const address = fields.address;
+  if (!replace && address.value.trim() && address.value!==address.dataset.generatedAddress) return;
+  const record = Object.fromEntries(registryAddressParts.map(name=>[name,fields[name].value.trim()]));
+  address.value = addressLine(record);
+  address.dataset.generatedAddress = address.value;
+}
+
+function cancelRegistryCepLookup() {
+  registryCepLookup?.controller.abort();
+}
+
+function hydrateRegistryAddress(fields) {
+  cancelRegistryCepLookup();
+  for (const name of registryAddressParts) delete fields[name].dataset.cepLookupValue;
+  delete fields.address.dataset.generatedAddress;
+  completeRegistryAddress(fields);
+}
+
+async function getRegistryCep(cep,signal) {
+  const response = await fetch('https://viacep.com.br/ws/'+cep+'/json/',{signal});
+  if (response.status===404) return null;
+  if (!response.ok) throw new Error('Consulta de CEP indisponível.');
+  const data = await response.json();
+  if (data.erro) return null;
+  if (!data.localidade || !/^[A-Z]{2}$/.test(data.uf)) throw new Error('Resposta de CEP incompleta.');
+  return {street:data.logradouro || '',district:data.bairro || '',city:data.localidade,uf:data.uf};
+}
+
+function applyRegistryCep(fields,record,before) {
+  for (const [name,value] of Object.entries(record)) {
+    const input = fields[name];
+    if (input.value!==before[name]) continue;
+    if (value || input.value===input.dataset.cepLookupValue) {
+      input.value = value;
+      input.dataset.cepLookupValue = value;
+    }
+  }
+  completeRegistryAddress(fields,fields.address.value===before.address);
+}
+
+function configureRegistryAddress() {
+  const form = orderElement('supplierForm');
+  const fields = form.elements;
+  const dialog = orderElement('supplierDialog');
+  const zip = fields.zip;
+  fields.street.placeholder = 'Rua, avenida, estrada ou rodovia';
+  fields.street.autocomplete = 'address-line1';
+  zip.inputMode = 'numeric';
+  zip.autocomplete = 'postal-code';
+  zip.placeholder = '00000-000';
+  zip.maxLength = 9;
+  zip.setAttribute('aria-describedby','registryCepStatus');
+  const label = zip.closest('label');
+  const wrapper = document.createElement('div');
+  wrapper.className = 'registry-cep';
+  label.before(wrapper);
+  wrapper.append(label);
+  wrapper.insertAdjacentHTML('beforeend','<button type="button" class="redirect">Buscar CEP</button><small id="registryCepStatus" role="status"></small>');
+  const button = wrapper.querySelector('button');
+  const status = wrapper.querySelector('small');
+  let lookedUpCep = '';
+  const readCep = ()=>zip.value.trim().replace(/^(\d{5})-(\d{3})$/,'$1$2');
+
+  async function lookupCep(explicit=false) {
+    const cep = readCep();
+    if (!/^\d{8}$/.test(cep)) {
+      if (explicit) status.textContent = 'Informe um CEP de oito dígitos.';
+      return;
+    }
+    if ((!explicit && lookedUpCep===cep) || registryCepLookup?.cep===cep && !registryCepLookup.controller.signal.aborted) return;
+    cancelRegistryCepLookup();
+    const controller = new AbortController();
+    const request = {cep,controller};
+    registryCepLookup = request;
+    const before = Object.fromEntries(['street','district','city','uf','address'].map(name=>[name,fields[name].value]));
+    const current = ()=>registryCepLookup===request && dialog.open && !controller.signal.aborted && readCep()===cep;
+    status.textContent = 'Consultando CEP…';
+    try {
+      const record = await getRegistryCep(cep,AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]));
+      if (!current()) return;
+      if (!record) {
+        status.textContent = 'CEP não encontrado. Confira o código ou preencha o endereço.';
+        return;
+      }
+      lookedUpCep = cep;
+      zip.value = cep.slice(0,5)+'-'+cep.slice(5);
+      applyRegistryCep(fields,record,before);
+      status.textContent = record.street?'Confira o endereço e informe o número, se houver.':
+        'Município e UF preenchidos. Confira ou complete o logradouro.';
+    } catch {
+      if (current()) status.textContent = 'Consulta indisponível. Preencha o endereço ou tente novamente.';
+    } finally {
+      if (registryCepLookup===request) registryCepLookup = undefined;
+    }
+  }
+
+  zip.addEventListener('input',()=>{
+    cancelRegistryCepLookup();
+    lookedUpCep = '';
+    status.textContent = '';
+    void lookupCep();
+  });
+  zip.addEventListener('change',()=>void lookupCep());
+  zip.addEventListener('keydown',event=>{
+    if (event.key!=='Enter') return;
+    event.preventDefault();
+    void lookupCep(true);
+  });
+  button.addEventListener('click',()=>void lookupCep(true));
+  form.addEventListener('input',event=>{
+    if (registryAddressParts.includes(event.target.name)) completeRegistryAddress(fields);
+  });
+  form.addEventListener('reset',()=>{
+    cancelRegistryCepLookup();
+    lookedUpCep = '';
+    status.textContent = '';
+    for (const name of registryAddressParts) delete fields[name].dataset.cepLookupValue;
+    delete fields.address.dataset.generatedAddress;
+  });
 }
 const registryContactRows = orderElement('registryContactRows');
 const addRegistryContactButton = orderElement('addRegistryContact');
