@@ -4174,6 +4174,9 @@ function priceListPdfBytes(products,now=new Date()) {
   const dates = calculatePaymentDates([0,15],now).map(entry=>orderDay(entry.due).replaceAll('/','.'));
   const colors = {ink:'0.09 0.07 0.07',black:'0.055 0.047 0.043',burgundy:'0.30 0.10 0.10',gold:'0.80 0.57 0.30',
     cream:'0.96 0.93 0.90',line:'0.88 0.80 0.73',white:'1 1 1'};
+  const codeX = 52;
+  const nameX = 111;
+  const nameWidth = 233;
   const pages = [];
   let page;
   let y;
@@ -4200,7 +4203,8 @@ function priceListPdfBytes(products,now=new Date()) {
     text('T A B E L A  D E  P R E Ç O S',42,682,8,{font:'bold',color:'burgundy'});
     text('Lista de Preços — Cortes de Cordeiro',42,655,25,{font:'serif'});
     rect(42,636,511,24,'burgundy');
-    text('C O R T E',52,621,8,{font:'bold',color:'white'});
+    text('Código',codeX,621,8,{font:'bold',color:'white'});
+    text('C O R T E',nameX,621,8,{font:'bold',color:'white'});
     text('U N I D A D E',382,621,8,{font:'bold',color:'white',align:'center'});
     text('P R E Ç O',542,621,8,{font:'bold',color:'white',align:'right'});
     y = 612;
@@ -4213,13 +4217,14 @@ function priceListPdfBytes(products,now=new Date()) {
   }
   addPage();
   products.forEach((product,index)=>{
-    const lines = orderPdfWrap(product.name,292,11,'bold');
-    const notes = product.price_list_note ? orderPdfWrap(product.price_list_note,292,8) : [];
+    const lines = orderPdfWrap(product.name,nameWidth,11,'bold');
+    const notes = product.price_list_note ? orderPdfWrap(product.price_list_note,nameWidth,8) : [];
     const height = 27+12*(lines.length-1)+10*notes.length;
     if (y-height<127) addPage();
     if (index%2) rect(42,y,511,height,'cream');
-    lines.forEach((line,i)=>text(line,52,y-17-i*12,11,{font:'serif'}));
-    notes.forEach((note,i)=>text(note,52,y-17-12*lines.length-i*10,8));
+    text(product.code,codeX,y-17,10,{font:'bold'});
+    lines.forEach((line,i)=>text(line,nameX,y-17-i*12,11,{font:'serif'}));
+    notes.forEach((note,i)=>text(note,nameX,y-17-12*lines.length-i*10,8));
     text(product.unit,382,y-17,10,{align:'center'});
     text(product.unit_price==null?'Sob consulta':orderMoney.format(product.unit_price),542,y-17,11,{font:'bold',color:'burgundy',align:'right'});
     y -= height;
