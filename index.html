@@ -90,7 +90,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .settlementSheet input{width:110px;text-align:right}
 .settlementSheet tfoot{background:#e5f0e8}
 .settlementPayment{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;max-width:480px}
-#slaughterDraftStatus:empty,#settlementDraftStatus:empty{display:none}
+#slaughterDraftStatus:empty,#settlementDraftStatus:empty,#slaughterImportPreview:empty{display:none}
+.slaughterImport{display:flex;align-items:end;gap:8px 12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-block:8px}
+.slaughterImport input{max-width:100%}
+.slaughterImport .formnote{flex-basis:100%;margin:0}
 @media(min-width:720px){.slaughterWide .slaughterSettings{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #slaughterSaved{color:#245f47;font-weight:650}
 #slaughterSaved:empty{display:none}
@@ -2241,6 +2244,151 @@ function slaughterBaySection(slot,draftRows=[]) {
     '<tbody>'+slaughterRows(slot.bay,slot.purpose,1,visible,draftRows)+'</tbody></table></div>'+
     '<button type="button" class="redirect" data-more-slaughter="'+slot.bay+'" data-purpose="'+escapeHtml(slot.purpose || '')+'" data-visible="'+visible+'" data-total="'+slot.heads+'"'+(visible<slot.heads?'':' hidden')+'>Mostrar mais animais</button></section>';
 }
+let slaughterSpreadsheetLibrary;
+let pendingSlaughterImport;
+
+function loadSlaughterSpreadsheetLibrary() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!slaughterSpreadsheetLibrary) {
+    slaughterSpreadsheetLibrary = new Promise((resolve,reject)=>{
+      const script = document.createElement('script');
+      script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+      script.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+      script.crossOrigin = 'anonymous';
+      script.onload = ()=>window.XLSX?resolve(window.XLSX):reject(new Error('Leitor de Excel indisponível.'));
+      script.onerror = ()=>{script.remove(); reject(new Error('Não foi possível carregar o leitor de Excel. Tente novamente.'));};
+      document.head.append(script);
+    }).catch(error=>{
+      slaughterSpreadsheetLibrary = undefined;
+      throw error;
+    });
+  }
+  return slaughterSpreadsheetLibrary;
+}
+
+function slaughterSpreadsheetLabel(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+}
+
+function slaughterSpreadsheetHeader(row) {
+  const labels = row.map(slaughterSpreadsheetLabel);
+  const locate = pattern=>labels.findIndex(label=>pattern.test(label));
+  const live = locate(/^(peso vivo|peso animal vivo|peso do animal vivo)( kg)?$/);
+  const carcass = locate(/^(peso (da )?carcaca( quente| fria)?|peso abatido)( kg)?$/);
+  if (live<0 || carcass<0) return null;
+  return {live,carcass,bay:locate(/^(baia|baia de origem)$/),purpose:locate(/^destino$/)};
+}
+
+function spreadsheetAnimalWeight(value) {
+  if (value==null || String(value).trim()==='') return null;
+  const input = String(value).trim().replace(/\s*kg$/i,'');
+  if (!/^\d+(?:[,.]\d+)?$/.test(input)) return NaN;
+  const number = Number(input.replace(',','.'));
+  const weight = grams(number);
+  if (number>999999 || Math.abs(number*1000-weight)>0.000001) return NaN;
+  return weight;
+}
+
+function buildSlaughterImport(sheets,slots) {
+  const matches = sheets.flatMap(rows=>{
+    const index = rows.slice(0,30).findIndex(row=>slaughterSpreadsheetHeader(row));
+    return index<0?[]:[{rows,index,columns:slaughterSpreadsheetHeader(rows[index])}];
+  });
+  if (!matches.length) throw new Error('Inclua as colunas Peso vivo e Peso da carcaça, em kg.');
+  if (matches.length!==1) throw new Error('Deixe os pesos a importar em apenas uma aba do Excel.');
+  const {rows,index,columns} = matches[0];
+  const byBay = new Map(slots.map(slot=>[slot.bay,[]]));
+  let recorded = 0;
+  let returned = 0;
+  for (let i=index+1;i<rows.length;i++) {
+    const row = rows[i];
+    if (row.some(cell=>/^(sub ?total|total|totais|media|media geral)( |$)/.test(slaughterSpreadsheetLabel(cell)))) continue;
+    const live = spreadsheetAnimalWeight(row[columns.live]);
+    const carcass = spreadsheetAnimalWeight(row[columns.carcass]);
+    const destination = slaughterSpreadsheetLabel(row[columns.purpose]);
+    const line = 'Linha '+(i+1)+' do Excel';
+    const returnDestination = /^(devolver|devolvido|devolucao)$/.test(destination);
+    const noCarcassWeight = carcass==null || carcass===0;
+    if ((live==null || live===0) && noCarcassWeight && !returnDestination) continue;
+    const isReturn = returnDestination || (!destination && live>0 && noCarcassWeight);
+    if (isReturn ? !(live==null || live>=0) || !noCarcassWeight :
+        !(live>0 && carcass>0 && carcass<=live)) {
+      throw new Error(line+': confira os pesos. Para abater, informe os dois pesos em kg.');
+    }
+    const suppliedBay = slaughterSpreadsheetLabel(row[columns.bay]);
+    const slot = suppliedBay?slots.find(item=>{
+      const label = slaughterSpreadsheetLabel(item.bay);
+      return suppliedBay===label || 'baia '+suppliedBay===label;
+    }):slots.length===1?slots[0]:undefined;
+    if (!slot) throw new Error(line+': informe na coluna Baia a baia do animal.');
+    const draftRows = byBay.get(slot.bay);
+    if (draftRows.length===slot.heads) throw new Error(line+': a quantidade supera o saldo da '+slot.bay+'.');
+    const purpose = isReturn?'return':destination==='cortes' || destination==='corte'?'cuts':
+      destination==='carcaca' || destination==='carcacas'?'carcass':slot.purpose;
+    if (destination && !isReturn && !/^(cortes?|carcacas?)$/.test(destination)) throw new Error(line+': confira o destino informado.');
+    draftRows.push({live:live>0?String(live/1000):'',carcass:isReturn?'':String(carcass/1000),purpose});
+    if (isReturn) returned++;
+    else recorded++;
+  }
+  for (const slot of slots) {
+    const draftRows = byBay.get(slot.bay);
+    while (draftRows.length<slot.heads) {
+      draftRows.push({live:'',carcass:'',purpose:'return'});
+      returned++;
+    }
+  }
+  return {rows:Object.fromEntries(byBay),recorded,returned};
+}
+
+async function readSlaughterExcel(input) {
+  pendingSlaughterImport = undefined;
+  const preview = $('slaughterImportPreview');
+  const apply = $('applySlaughterImport');
+  apply.hidden = true;
+  preview.textContent = '';
+  const file = input.files[0];
+  if (!file) return;
+  const current = ()=>input.isConnected && $('dialog').open && input.files[0]===file;
+  const lot = state.liveLots.find(item=>item.code===fiscalInput().liveLot.value);
+  try {
+    if (!/\.xlsx?$/i.test(file.name) || file.size>5*1024*1024) throw new Error('Selecione um Excel .xlsx ou .xls de até 5 MB.');
+    preview.textContent = 'Lendo os pesos da planilha…';
+    const [xlsx,buffer] = await Promise.all([loadSlaughterSpreadsheetLibrary(),file.arrayBuffer()]);
+    if (!current()) return;
+    const book = xlsx.read(buffer,{type:'array',sheetRows:10001,cellFormula:false});
+    const sheets = book.SheetNames.map(name=>{
+      const sheet = book.Sheets[name];
+      if (sheet['!fullref']) throw new Error('O Excel excede o limite de 10.000 linhas por aba.');
+      return xlsx.utils.sheet_to_json(sheet,{header:1,defval:null,raw:true,blankrows:true});
+    });
+    const plan = buildSlaughterImport(sheets,baysFor(lot));
+    pendingSlaughterImport = {input,lot,plan};
+    const waiting = unassigned(lot);
+    preview.textContent = plan.recorded+' para abate · '+plan.returned+' para devolver.'+
+      (waiting?' '+waiting+' sem baia ficam pendentes.':'')+
+      (lot.slaughterDraft && Object.values(lot.slaughterDraft.rows).some(rows=>rows.some(Boolean))?' Aplicar substitui os lançamentos do rascunho.':'');
+    apply.hidden = false;
+  } catch (error) {
+    if (current()) preview.textContent = error.message || 'Não foi possível ler os pesos da planilha.';
+  }
+}
+
+function applySlaughterExcel() {
+  const pending = pendingSlaughterImport;
+  if (!pending?.input.isConnected || pending.lot.code!==fiscalInput().liveLot.value) return;
+  const {lot,plan} = pending;
+  const fields = fiscalInput();
+  lot.slaughterDraft = {date:fields.slaughterDate.value,chamber:fields.chamber.value,rows:plan.rows};
+  pendingSlaughterImport = undefined;
+  persistState(state);
+  openPurchaseForm(lot.code);
+  $('slaughterDraftStatus').textContent = storageWarning ||
+    'Excel aplicado ao rascunho. Confira '+plan.recorded+' para abate e '+plan.returned+' para devolver antes de registrar.';
+  $('slaughterDraftStatus').tabIndex = -1;
+  $('slaughterDraftStatus').focus();
+}
+
 function storeSlaughterDraft(row) {
   const input = fiscalInput();
   const lot = state.liveLots.find(item=>item.code===input.liveLot.value);
@@ -2317,6 +2465,10 @@ function openPurchaseForm(selected,previous) {
       field('Permanência','<input name="permanenceUntil" type="date" readonly aria-describedby="slaughterStayAlert">')+'</div>'+
       '<p class="formnote" id="slaughterStayAlert" role="status"></p>'+
       '<p class="formnote">Para abater, preencha os dois pesos. Para devolver um animal vivo, selecione Devolver no campo Destino. As demais linhas em branco ficam pendentes.</p>'+
+      '<div class="slaughterImport">'+field('Importar Excel','<input id="slaughterExcel" type="file" accept=".xlsx,.xls" aria-describedby="slaughterImportHelp">')+
+      '<button type="button" class="redirect" id="applySlaughterImport" hidden>Aplicar ao rascunho</button>'+
+      '<p class="formnote" id="slaughterImportHelp">Use as colunas Peso vivo e Peso da carcaça (kg). Se houver mais de uma baia, inclua a coluna Baia.</p>'+
+      '<p class="formnote" id="slaughterImportPreview" role="status"></p></div>'+
       '<p class="formnote" id="slaughterDraftStatus" role="status">'+(draft?'Rascunho do abate recuperado.':'')+'</p>'+
       '<p class="formnote" id="slaughterSaved" role="status"></p>'+baysFor(lot).map(slot=>slaughterBaySection(slot,draft?.rows[slot.bay])).join('')+'</fieldset>'+
       '<fieldset class="slaughterPane" id="slaughterFinancePane" aria-label="Financeiro" hidden disabled></fieldset>';
@@ -2326,6 +2478,8 @@ function openPurchaseForm(selected,previous) {
       inputs.chamber.value = draft?.chamber || previous?.chamber || chambers[0];
     }
     updateSlaughterStayDate();
+    $('slaughterExcel').addEventListener('change',event=>void readSlaughterExcel(event.target));
+    $('applySlaughterImport').addEventListener('click',applySlaughterExcel);
   }
   if (mode==='settlement') {
     const note = state.purchases.find(item=>item.id===selected);
