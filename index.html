@@ -504,7 +504,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 </section>
 <section class="panel" id="productsRegistry" aria-labelledby="productsTitle" hidden>
-<div class="panelhead order-toolbar"><h2 id="productsTitle">Catálogo de produtos</h2><div class="actions"><button type="button" id="downloadPriceList">Gerar PDF da lista de preços</button><button type="button" id="newCatalogProduct" class="primary">+ Novo produto</button></div></div>
+<div class="panelhead order-toolbar"><h2 id="productsTitle">Catálogo de produtos</h2><div class="actions"><button type="button" id="downloadPriceList">Gerar PDF da lista de preços</button><button type="button" id="downloadProductCatalog">Gerar catálogo em PDF</button><button type="button" id="newCatalogProduct" class="primary">+ Novo produto</button></div></div>
 <div class="price-table-picker" id="catalogPriceTables" role="group" aria-label="Tabelas de preços">
 <button type="button" data-price-table="1" aria-pressed="true">Revenda</button>
 <button type="button" data-price-table="2" aria-pressed="false">Churrascaria - Restaurante</button>
@@ -4263,6 +4263,110 @@ function priceListPdfBytes(products,tableName,now=new Date()) {
   return frigovinoPdfBytes(pages,{logo:priceListLogo,width:220,height:178});
 }
 
+const catalogPhotoNames = [
+  ['pernil','pernil de cordeiro'],
+  ['t bone','tbone','t bone de cordeiro'],
+  ['paleta','paleta de cordeiro'],
+  ['carre 13 costelas','carre 13 costela','carre de 13 costelas'],
+  ['carre frances'],
+  ['carre short rack','short rack'],
+  ['picanha de cordeiro','picanha'],
+  ['neck desossado','pescoco desossado'],
+  ['neck c osso','neck com osso','pescoco com osso'],
+  ['stinco','stinco de cordeiro'],
+  ['costela','costela de cordeiro'],
+  ['pernil capitao'],
+  ['carcaca inteira'],
+  ['carne moida s tempero para hamburguer','carne moida sem tempero para hamburguer']
+];
+
+function productCatalogPdfBytes(products,tableName,artwork) {
+  const colors = {background:'0.055 0.047 0.043',card:'0.105 0.083 0.078',wine:'0.25 0.09 0.085',
+    border:'0.31 0.22 0.18',gold:'0.82 0.61 0.35',white:'0.98 0.95 0.92',muted:'0.76 0.70 0.66'};
+  const pages = [];
+  const columns = 5;
+  const perPage = 15;
+  const cardWidth = 100;
+  const gap = 9;
+  const cardHeight = 160;
+  let page;
+
+  function rectangle(x,y,w,h,color,stroke=false) {
+    page.push(colors[color]+(stroke?' RG ':' rg ')+x+' '+y+' '+w+' '+h+' re '+(stroke?'S':'f'));
+  }
+
+  function text(value,x,y,size,{font='Body',color='white',center=false}={}) {
+    if (center) x -= orderPdfTextWidth(value,size,font==='Body'?'body':'bold')/2;
+    page.push('BT '+colors[color]+' rg /'+font+' '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+y+' Tm ('+orderPdfString(value)+') Tj ET');
+  }
+
+  function tile(index,x,y,width,height) {
+    // The JPEG is a 4 × 4 sheet of equally sized photographs, logo and QR code.
+    const column = index%4;
+    const row = Math.floor(index/4);
+    page.push('q '+x+' '+y+' '+width+' '+height+' re W n '+(width*4)+' 0 0 '+(height*4)+' '+
+      (x-column*width)+' '+(y-(3-row)*height)+' cm /Logo Do Q');
+  }
+
+  function addPage() {
+    page = [];
+    pages.push(page);
+    rectangle(0,0,595,842,'background');
+    tile(14,25,716,132,110);
+    text('CATÁLOGO DE PRODUTOS',174,804,11,{font:'Bold',color:'gold'});
+    text('Cortes de Cordeiro',174,766,34,{font:'Serif'});
+    text('Todos os cortes são congelados',174,744,11,{color:'muted'});
+    text(tableName,174,721,12,{font:'Bold',color:'gold'});
+    rectangle(29,705,537,1,'gold');
+    rectangle(29,58,537,91,'wine');
+    rectangle(29,58,537,91,'gold',true);
+    text('FAÇA SEU PEDIDO',45,125,10,{font:'Bold',color:'gold'});
+    text('(65) 99251-8489',45,99,22,{font:'Bold'});
+    text('Ligue e encomende seus cortes de cordeiro.',45,77,9,{color:'muted'});
+    text('SIGA A FRIGOVINO',371,121,9,{font:'Bold',color:'gold'});
+    text('@frigovinooficial',371,97,10);
+    tile(15,476,72,72,60);
+    text('FRIGOVINO · CORTES DE CORDEIRO CONGELADOS',297.5,29,8,{color:'muted',center:true});
+    const pageCount = Math.ceil(products.length/perPage);
+    if (pageCount>1) text(pages.length+' / '+pageCount,542,29,8,{color:'muted',center:true});
+  }
+
+  products.forEach((product,index)=>{
+    const slot = index%perPage;
+    if (slot===0) addPage();
+    const rowStart = Math.floor(slot/columns)*columns;
+    const rowLength = Math.min(columns,products.length-index+slot-rowStart);
+    const x = (595-rowLength*cardWidth-(rowLength-1)*gap)/2+(slot%columns)*(cardWidth+gap);
+    const y = 694-cardHeight-Math.floor(slot/columns)*(cardHeight+gap);
+    const center = x+cardWidth/2;
+    rectangle(x,y,cardWidth,cardHeight,'card');
+    rectangle(x,y,cardWidth,cardHeight,'border',true);
+    let fontSize = 10;
+    let lines = orderPdfWrap(product.name,cardWidth-12,fontSize,'bold');
+    if (lines.length>4) {
+      fontSize = 7;
+      lines = orderPdfWrap(product.name,cardWidth-12,fontSize,'bold');
+    }
+    const lineHeight = fontSize+2;
+    const nameTop = y+45+(lines.length-1)*lineHeight;
+    const photo = catalogPhotoNames.findIndex(names=>names.includes(
+      buyerSearchKey(product.name).replace(/[^a-z0-9]+/g,' ').trim()
+    ));
+    if (photo>=0) {
+      const photoHeight = Math.min((cardWidth-6)/1.2,y+cardHeight-nameTop-11);
+      const photoWidth = photoHeight*1.2;
+      tile(photo,center-photoWidth/2,y+cardHeight-photoHeight-3,photoWidth,photoHeight);
+    }
+    const nameBaseline = photo>=0?nameTop:Math.max(nameTop,y+92+(lines.length-1)*lineHeight/2);
+    lines.forEach((line,i)=>text(line,center,nameBaseline-i*lineHeight,fontSize,{font:'Serif',center:true}));
+    text(product.code,center,y+29,8,{color:'muted',center:true});
+    const price = product.unit_price==null ? 'Sob consulta' : orderMoney.format(product.unit_price)+' / '+product.unit;
+    const priceSize = Math.min(11,11*(cardWidth-10)/orderPdfTextWidth(price,11,'bold'));
+    text(price,center,y+12,priceSize,{font:'Bold',color:'gold',center:true});
+  });
+  return frigovinoPdfBytes(pages,{logo:artwork,width:960,height:800});
+}
+
 const registeredEmail = value => /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+$/i.test(value || '');
 const orderEmailMessage = subject => 'Olá,\r\n\r\nSegue em anexo '+(subject.startsWith('Nota')?'a nota comercial':'o pedido de venda')+' '+subject.split(' ').at(-1)+' da FrigOvino.\r\n\r\nAtenciosamente,\r\nFrigOvino';
 const encodeMimeBytes = bytes => {
@@ -5048,27 +5152,41 @@ orderElement('registerProductFromOrder').addEventListener('click',()=>{
   openProductCatalog({row,query:row.querySelector('[name=product]').value});
 });
 productListSearch.addEventListener('input',renderProductCatalog);
-orderElement('downloadPriceList').addEventListener('click',async event=>{
+async function downloadCatalogPdf(event) {
   const button = event.currentTarget;
+  const illustrated = button.id==='downloadProductCatalog';
+  const title = illustrated?'Catálogo de Produtos':'Lista de Preços';
   const table = selectedPriceTable;
   button.disabled = true;
   try {
     await refreshProductCatalog();
     if (table!==1) await loadPriceTablePercentages();
     if (!catalogProducts.length) {
-      productStatus.textContent = 'Cadastre um produto para gerar a lista de preços.';
+      productStatus.textContent = 'Cadastre um produto para gerar o PDF.';
       return;
     }
     const percent = selectedTablePercent(table);
     const products = catalogProducts.map(product=>({...product,unit_price:catalogUnitPrice(product,table,percent)}));
     const tableName = priceTableName(table);
-    saveOrderFile(priceListPdfBytes(products,tableName),'FrigOvino - Lista de Preços - '+tableName+'.pdf','application/pdf');
+    let pdf;
+    if (illustrated) {
+      const response = await fetch('catalogo-frigovino.jpg');
+      if (!response.ok) throw new Error('Fotos do catálogo indisponíveis.');
+      const artwork = encodeMimeBytes(new Uint8Array(await response.arrayBuffer()));
+      pdf = productCatalogPdfBytes(products,tableName,artwork);
+    } else {
+      pdf = priceListPdfBytes(products,tableName);
+    }
+    saveOrderFile(pdf,'FrigOvino - '+title+' - '+tableName+'.pdf','application/pdf');
   } catch {
-    productStatus.textContent = 'Não foi possível gerar o PDF da lista de preços. Tente novamente.';
+    productStatus.textContent = 'Não foi possível gerar o PDF. Tente novamente.';
   } finally {
     button.disabled = false;
   }
-});
+}
+for (const button of ['downloadPriceList','downloadProductCatalog']) {
+  orderElement(button).addEventListener('click',downloadCatalogPdf);
+}
 productListRows.addEventListener('click',event=>{
   const edit = event.target.closest('[data-catalog-edit]');
   if (!edit) return;
