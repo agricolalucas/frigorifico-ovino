@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frigorífico Ovino | Controle de estoque</title>
 <meta name="description" content="Controle de estoque, lotes e produção de carne ovina.">
+<meta name="frigovino-nfe-homologacao" content="">
 <style>
 :root{font-family:Inter,system-ui,sans-serif;color:#172723;background:#f4f6f2;--green:#164a3b;--muted:#54645c;--line:#e0e7df;--light:#e6f2e9;--surface:#fff}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #74ad87;outline-offset:2px}button{border:1px solid var(--line);border-radius:9px;background:white;color:inherit;padding:10px 14px;font-weight:650}button:hover{background:#eef5ef}button.primary{background:#164a3b;color:white;border-color:#164a3b}button.primary:hover{background:#216450}.shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}.sidebar{background:#122d26;color:#eff8f3;padding:30px 19px;display:flex;flex-direction:column;gap:38px}.brand{display:flex;align-items:center;gap:12px;padding-left:5px}.brandmark{background:#c8e9ad;color:#15372b;border-radius:12px;width:40px;height:40px;display:grid;place-items:center;font-size:25px}.brand strong,.brand small{display:block}.brand small{color:#b0c8ba;font-size:13px;margin-top:3px}.sidebar nav{display:grid;gap:6px}.sidebar button{display:flex;gap:10px;align-items:center;background:transparent;text-align:left;border:0;color:#ceded5;font-size:15px}.sidebar button[aria-current=true]{color:#f3fff4;background:#285044}.sidebar button:hover{background:#285044}.sidebar .local{margin-top:auto;color:#b0c8ba;font-size:13px;line-height:1.55;padding:0 9px}.main{min-width:0}.top{display:flex;justify-content:space-between;align-items:center;padding:18px clamp(18px,4vw,48px);border-bottom:1px solid var(--line);font-size:14px;background:#fff}.body{padding:33px clamp(18px,4vw,48px) 40px;max-width:1510px;margin:auto}.heading,.panelhead,.actions,.filter{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:clamp(28px,4vw,43px);letter-spacing:-.055em;margin:0 0 8px;line-height:1.08}h2{font-size:20px;letter-spacing:-.025em;margin:0}p{color:var(--muted);margin:0;line-height:1.5}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:25px 0 20px}.card,.panel{border:1px solid var(--line);background:var(--surface);border-radius:15px}.card{padding:17px;min-width:0}.card label{display:block;font-weight:650;font-size:14px;color:var(--muted);margin:11px 0 4px}.card strong{font-size:30px;letter-spacing:-.05em}.card small{display:block;margin-top:6px;color:var(--muted);font-size:13px}.tileicon{display:inline-grid;place-items:center;border-radius:9px;background:var(--light);width:32px;height:32px;color:#18543f;font-weight:bold}.warn .tileicon{background:#fff0d6;color:#84550c}.summary{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin:0 0 20px}.panelhead{padding:18px 19px}.summary .panel{padding:18px 19px}.summary h2{margin-bottom:14px}.alertrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.alertrow:last-child{border:0}.filter{padding:0 19px 15px;justify-content:flex-start}input,select{min-width:0;padding:10px 11px;border:1px solid #ccd8cd;border-radius:8px;background:white;color:inherit}.filter input{width:min(100%,320px)}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:12px 13px;border-top:1px solid var(--line)}th{font-weight:700;color:#40564b;background:#f1f5ef;white-space:nowrap}td:first-child,th:first-child{padding-left:19px}td:last-child,th:last-child{padding-right:19px}td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td small{display:block;color:var(--muted);margin-top:3px}.pill{display:inline-block;border-radius:30px;padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap;background:#e5f2e8;color:#23583e}.pill.soon{background:#fff0d4;color:#794a08}.pill.expired{background:#fae5e0;color:#922f24}.pill.empty{background:#edf0ed;color:#48564f}.emptyrow{color:var(--muted);padding:24px}.footer{padding:12px 19px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}dialog{border:0;border-radius:16px;width:min(630px,calc(100% - 24px));padding:22px;max-height:calc(100vh - 24px);color:inherit;box-shadow:0 15px 70px #102c244d}dialog::backdrop{background:#122d2688}.dialoghead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px}.fields label,.field{display:grid;gap:5px;font-size:14px;font-weight:650}.full{grid-column:1/-1}.formfooter{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:19px}.error{color:#942d24;margin-top:10px;font-weight:600}.cut{display:grid;grid-template-columns:2fr 1fr auto;gap:7px;align-items:end;margin:8px 0}.formnote{font-size:14px;margin:10px 0}.redirect{padding:7px 10px;font-size:13px}#notice{min-height:1.4em;font-size:14px;color:#245f47;margin-top:10px}[hidden]{display:none!important}
@@ -780,6 +781,21 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="dialoghead"><h2 id="saleInvoiceTitle">Emitir NF-e</h2><button type="button" id="closeSaleInvoice" aria-label="Fechar emissão de NF-e">✕</button></div>
 <p class="formnote">Use os dados da venda para preencher a NF-e no emissor da empresa. A assinatura e o envio à Sefaz são feitos pelo emissor.</p>
 <div id="saleInvoiceContent"></div>
+<section id="saleInvoiceHomologation" class="saleDetailSection" hidden>
+<h3>SEFAZ-MT · Homologação</h3>
+<p class="formnote">As notas emitidas neste ambiente são testes sem valor fiscal.</p>
+<form id="saleInvoiceHomologationForm" hidden>
+<label class="field">XML fiscal da venda, sem assinatura
+<input id="saleInvoiceDraftFile" type="file" accept=".xml,application/xml,text/xml" required>
+</label>
+<div class="formfooter"><button type="submit" class="primary">Transmitir NF-e de teste</button></div>
+</form>
+<div class="invoiceActions">
+<button type="button" id="consultSaleInvoice" hidden>Consultar SEFAZ-MT</button>
+<button type="button" id="downloadSaleInvoiceXml" hidden>Baixar XML autorizado</button>
+</div>
+<p id="saleInvoiceHomologationStatus" role="status"></p>
+</section>
 <div class="invoiceActions">
 <button type="button" id="copySaleInvoice">Copiar dados da venda</button>
 <a href="https://www5.sefaz.mt.gov.br/web/sefaz/servicos?c=16773297&amp;e=74922905" target="_blank" rel="noopener noreferrer">Portal oficial da Sefaz-MT ↗</a>
@@ -3104,6 +3120,7 @@ function openSaleDetail(saleId) {
   $('saleDetailDialog').showModal();
 }
 function openSaleInvoice(saleId) {
+  if (activeSession?.role!=='admin') return;
   const sale = (state.sales || []).find(item=>item.id===saleId);
   if (!sale) return;
   const contact = saleContacts().find(item=>item.id===sale.customerId);
@@ -3124,8 +3141,97 @@ function openSaleInvoice(saleId) {
     ...sale.items.map(item=>[item.product,formatKg(item.weight),formatMoney(item.price)+'/kg',formatMoney(item.total)].join(' | '))
   ].join('\n');
   $('saleInvoiceCopyStatus').textContent = '';
+  openSaleInvoiceHomologation(sale,doc);
   $('saleInvoiceDialog').showModal();
 }
+const saleInvoiceEndpoint = document.querySelector('meta[name="frigovino-nfe-homologacao"]').content;
+let selectedFiscalSale;
+
+function openSaleInvoiceHomologation(sale,documentNumber) {
+  selectedFiscalSale = {saleId:sale.id,sale:{
+    destination:normalizeDocument(documentNumber || ''),
+    total:sale.total,
+    items:sale.items.map(({weight,total})=>({weight,total}))
+  }};
+  $('saleInvoiceHomologation').hidden = !saleInvoiceEndpoint;
+  $('saleInvoiceHomologationForm').reset();
+  showFiscalSaleResult();
+  if (saleInvoiceEndpoint) void fiscalSaleRequest('/status');
+}
+
+function showFiscalSaleResult(result) {
+  $('saleInvoiceHomologationForm').hidden = result?.state!=='new';
+  $('consultSaleInvoice').hidden = result?.state!=='pending';
+  $('downloadSaleInvoiceXml').hidden = result?.state!=='authorized';
+  const status = {
+    new:'Selecione o XML fiscal de homologação correspondente à venda.',
+    pending:'Resultado da transmissão pendente. Consulte a SEFAZ antes de tentar outra emissão.',
+    authorized:'NF-e autorizada em homologação.',
+    rejected:'NF-e de teste rejeitada pela SEFAZ.'
+  };
+  $('saleInvoiceHomologationStatus').textContent = [
+    status[result?.state], result?.access_key && 'Chave '+result.access_key,
+    result?.protocol && 'Protocolo '+result.protocol, result?.code && result.reason && result.code+' · '+result.reason
+  ].filter(Boolean).join(' ');
+}
+
+async function fiscalSaleRequest(path,file) {
+  const selection = selectedFiscalSale;
+  if (!selection || selection.busy || !saleInvoiceEndpoint || activeSession?.role!=='admin') return;
+  const buttons = [...$('saleInvoiceHomologation').querySelectorAll('button')];
+  const status = $('saleInvoiceHomologationStatus');
+  selection.busy = true;
+  buttons.forEach(button=>{button.disabled = true;});
+  status.textContent = 'Processando…';
+  try {
+    if (file?.size>500000) throw new Error('Selecione um XML de até 500 KB.');
+    const body = {saleId:selection.saleId};
+    if (file) {
+      body.xml = await file.text();
+      body.sale = selection.sale;
+    }
+    const endpoint = new URL(saleInvoiceEndpoint);
+    if (endpoint.protocol!=='https:' || endpoint.username || endpoint.password) {
+      throw new Error('Endereço do servidor de homologação inválido.');
+    }
+    const response = await fetch(endpoint.href.replace(/\/$/,'')+path,{
+      method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000),
+      headers:{Authorization:'Bearer '+activeSession.token,'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    });
+    if (selectedFiscalSale!==selection) return;
+    if (path==='/xml' && response.ok) {
+      const blob = await response.blob();
+      if (selectedFiscalSale!==selection) return;
+      saveOrderFile(blob,'NF-e-'+selection.saleId+'-homologacao.xml','application/xml');
+      status.textContent = 'XML de homologação baixado.';
+      return;
+    }
+    const result = await response.json();
+    if (selectedFiscalSale!==selection) return;
+    if (!response.ok) throw new Error(result.error || 'A solicitação falhou.');
+    showFiscalSaleResult(result);
+  } catch (error) {
+    if (selectedFiscalSale!==selection) return;
+    if (path==='/emitir') {
+      $('saleInvoiceHomologationForm').hidden = true;
+      $('consultSaleInvoice').hidden = false;
+    }
+    status.textContent = error.message || 'Volte à venda para verificar a situação da NF-e.';
+  } finally {
+    selection.busy = false;
+    if (selectedFiscalSale===selection) buttons.forEach(button=>{button.disabled = false;});
+  }
+}
+
+$('saleInvoiceHomologationForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const [file] = $('saleInvoiceDraftFile').files;
+  if (file) void fiscalSaleRequest('/emitir',file);
+});
+$('consultSaleInvoice').addEventListener('click',()=>void fiscalSaleRequest('/consultar'));
+$('downloadSaleInvoiceXml').addEventListener('click',()=>void fiscalSaleRequest('/xml'));
+
 async function copySaleInvoice() {
   const area = $('saleInvoiceText');
   const status = $('saleInvoiceCopyStatus');
