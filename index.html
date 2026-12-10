@@ -439,6 +439,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #ovinoApp #orders .orders-sheet{min-width:1040px}
 .orders-sheet .sheet-owner{max-width:220px;min-width:120px;overflow-wrap:anywhere}
 .orders-sheet .sheet-note-action{color:#174a37;border-color:#b5cfc1}
+.orders-sheet .sheet-cancel-action{color:#8b2924;border-color:#dfc2bf}
+.orders-sheet .badge.order-cancelled{color:#8b2924;background:#f8eae8}
+#confirmCancelOrder{background:#8b2924;border-color:#8b2924;color:white}
+#orderCancellationDialog form>p{margin:8px 0}
+#orderCancellationError:empty{display:none}
 
 #saleInvoiceDialog{width:min(1400px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);height:min(1000px,calc(100dvh - 32px));padding:0;overflow:hidden;border-radius:14px;background:#f4f7f5}
 #saleInvoiceDialog[open]{display:flex;flex-direction:column}
@@ -648,7 +653,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
 <thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
 <tbody id="ordersList"></tbody>
-<tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos exibidos</th><td id="orderQuantityTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
+<tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos ativos exibidos</th><td id="orderQuantityTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
 </table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
@@ -769,7 +774,17 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <dialog id="orderDetailDialog" class="wide" aria-labelledby="orderDetailTitle">
 <div class="dialoghead"><h2 id="orderDetailTitle"></h2><button type="button" id="closeOrderDetail" aria-label="Fechar">✕</button></div>
 <div id="orderDetail"></div><p class="error" id="orderDetailError" role="alert"></p>
-<div class="formfooter"><button type="button" id="downloadOrderPdf">Gerar PDF</button><button type="button" id="sendOrderEmail">Enviar por e-mail</button><button class="primary" type="button" id="issueSalesNote" hidden>Gerar nota de venda</button></div>
+<div class="formfooter"><button type="button" id="editOrderFromDetail" hidden>Editar pedido</button><button type="button" id="downloadOrderPdf">Gerar PDF</button><button type="button" id="sendOrderEmail">Enviar por e-mail</button><button class="primary" type="button" id="issueSalesNote" hidden>Gerar nota de venda</button></div>
+</dialog>
+<dialog id="orderCancellationDialog" aria-labelledby="orderCancellationTitle">
+<form id="orderCancellationForm">
+<div class="dialoghead"><h2 id="orderCancellationTitle">Cancelar pedido</h2></div>
+<p id="orderCancellationSummary"></p>
+<p>O pedido ficará no histórico como cancelado e sairá dos totais de pedidos ativos.</p>
+<p id="orderCancellationNote" hidden>A nota já gerada continua disponível para consulta.</p>
+<p id="orderCancellationError" class="error" role="alert"></p>
+<div class="formfooter"><button type="button" id="keepOrder" autofocus>Voltar</button><button type="submit" id="confirmCancelOrder">Confirmar cancelamento</button></div>
+</form>
 </dialog>
 <dialog class="wide" id="orderEmailDialog" aria-labelledby="orderEmailTitle">
 <div class="dialoghead"><h2 id="orderEmailTitle">Enviar por e-mail</h2><button type="button" id="closeOrderEmail" aria-label="Fechar envio por e-mail">✕</button></div>
@@ -4422,6 +4437,9 @@ let editingSalesOrder;
 let selectedOrderIsNote = false;
 let pendingOrderId;
 let savingOrder = false;
+let orderToCancel;
+let cancellingOrder = false;
+const cancellationDialog = orderElement('orderCancellationDialog');
 
 async function orderRequest(query,{method='GET',body,resource='ovino_sales_orders',prefer='return=representation'}={}) {
   const response = await fetch(authConfig.url+'/rest/v1/'+resource+'?'+new URLSearchParams(query),{
@@ -4452,6 +4470,7 @@ function orderSheetTotals(orders) {
   const units = new Map();
   let cents = 0;
   for (const order of orders) {
+    if (order.cancelled_at) continue;
     cents += Math.round(Number(order.total)*100);
     for (const item of order.items || []) {
       const unit = item.unit;
@@ -4478,13 +4497,15 @@ function renderOrders() {
         '<td'+span+' class="sheet-owner">'+orderEsc(order.representative || '—')+'</td>' : '');
     const actions = '<td'+span+' class="sheet-date">'+orderDay(order.delivery)+'</td>'+
       '<td'+span+' class="num"><strong>'+orderMoney.format(order.total)+'</strong></td>'+
-      '<td'+span+'><span class="badge '+(order.issued_at?'ok':'')+'">'+
-      (order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td'+span+'><div class="order-actions">'+
+      '<td'+span+'><span class="badge '+(order.cancelled_at?'order-cancelled':order.issued_at?'ok':'')+'">'+
+      (order.cancelled_at?'Cancelado':order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td'+span+'><div class="order-actions">'+
       '<button type="button" data-order-view="'+orderEsc(order.id)+'">Ver pedido</button>'+
       (canEditOrder(order)?'<button type="button" data-order-edit="'+orderEsc(order.id)+'">Editar</button>':'')+
       (admin ? (order.issued_at ?
         '<button type="button" data-order-note="'+orderEsc(order.id)+'">Ver nota de venda</button>' :
-        '<button type="button" class="sheet-note-action" data-order-prepare-note="'+orderEsc(order.id)+'">Gerar nota</button>') : '')+'</div></td>';
+        order.cancelled_at?'':'<button type="button" class="sheet-note-action" data-order-prepare-note="'+orderEsc(order.id)+'">Gerar nota</button>') : '')+
+      (admin && !order.cancelled_at?'<button type="button" class="sheet-cancel-action" data-order-cancel="'+orderEsc(order.id)+'">Cancelar pedido</button>':'')+
+      '</div></td>';
     return items.map((item,itemIndex)=>'<tr'+shade+'>'+
       (itemIndex===0?identity:'')+
       '<td class="sheet-product">'+(item?orderEsc(item.product):'—')+'</td>'+
@@ -4582,15 +4603,16 @@ async function saveSalesOrder(event) {
   const values = new FormData(orderForm);
   const body = Object.fromEntries(['address','payment_id','delivery','notes'].map(name=>[name,values.get(name).trim()]));
   const editing = editingSalesOrder;
+  const keepLegacyBuyer = editing && !editing.buyer_id && buyerInput.value===editing.buyer;
   if (!editing) body.id = pendingOrderId;
   if (editing && body.payment_id==='legacy') delete body.payment_id;
-  if (!selectedBuyer || buyerInput.value!==selectedBuyer.name) {
+  if (!keepLegacyBuyer && (!selectedBuyer || buyerInput.value!==selectedBuyer.name)) {
     message.textContent = 'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
     buyerInput.focus();
     searchOrderBuyers();
     return;
   }
-  body.buyer_id = selectedBuyer.id;
+  if (!keepLegacyBuyer) body.buyer_id = selectedBuyer.id;
   body.delivery ||= null;
   const unselected = Array.from(orderItems.rows).find(row=>!selectionForOrderRow.has(row));
   if (unselected || (!body.payment_id && !(editing && values.get('payment_id')==='legacy'))) {
@@ -4622,7 +4644,7 @@ async function saveSalesOrder(event) {
   message.textContent = '';
   try {
     const [order] = editing ?
-      await orderRequest({id:'eq.'+editing.id,revision:'eq.'+editing.revision},{method:'PATCH',body}) :
+      await orderRequest({id:'eq.'+editing.id,revision:'eq.'+editing.revision,cancelled_at:'is.null'},{method:'PATCH',body}) :
       await orderRequest({}, {method:'POST',body});
     if (!order) {
       void loadOrders();
@@ -4653,6 +4675,7 @@ function showOrderDetail(order,documentType) {
     ['Forma e condição de pagamento',order.payment]
   ];
   if (note) facts.splice(2,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
+  if (!note && order.cancelled_at) facts.splice(2,0,['Cancelado em',orderDate.format(new Date(order.cancelled_at))]);
   const showWeight = order.items.some(item=>item.unit==='cx');
   orderElement('orderDetail').innerHTML = '<dl class="order-facts">'+facts.map(([label,value])=>
     '<div><dt>'+label+'</dt><dd>'+orderEsc(value||'—')+'</dd></div>').join('')+'</dl>'+
@@ -4665,17 +4688,18 @@ function showOrderDetail(order,documentType) {
     '</tbody><tfoot><tr><th colspan="'+(showWeight?6:5)+'">Total</th><th class="num">'+orderMoney.format(order.total)+'</th></tr></tfoot></table></div>'+
     (order.notes?'<h3>Observações</h3><p class="order-notes">'+orderEsc(order.notes)+'</p>':'')+
     (note?'<p>Documento comercial sem valor fiscal.</p>':'');
-  orderElement('issueSalesNote').hidden = activeSession.role!=='admin' || note || Boolean(order.issued_at);
+  orderElement('editOrderFromDetail').hidden = note || !canEditOrder(order);
+  orderElement('issueSalesNote').hidden = activeSession.role!=='admin' || note || Boolean(order.issued_at || order.cancelled_at);
   if (!detailDialog.open) detailDialog.showModal();
 }
 
 orderElement('issueSalesNote').addEventListener('click',async event=>{
   const button = event.currentTarget;
-  if (activeSession.role!=='admin' || !selectedOrder || selectedOrder.issued_at) return;
+  if (activeSession.role!=='admin' || !selectedOrder || selectedOrder.issued_at || selectedOrder.cancelled_at) return;
   const id = selectedOrder.id;
   button.disabled = true;
   try {
-    let [order] = await orderRequest({id:'eq.'+id,issued_at:'is.null',revision:'eq.'+selectedOrder.revision},{method:'PATCH',body:{issued_at:new Date().toISOString()}});
+    let [order] = await orderRequest({id:'eq.'+id,issued_at:'is.null',cancelled_at:'is.null',revision:'eq.'+selectedOrder.revision},{method:'PATCH',body:{issued_at:new Date().toISOString()}});
     if (!order) [order] = await orderRequest({id:'eq.'+id});
     if (!order?.issued_at) throw new Error('O pedido foi alterado. Reabra-o para conferir os dados antes de gerar a nota.');
     if (detailDialog.open && selectedOrder?.id===id) {
@@ -4778,7 +4802,7 @@ function orderPdfWrap(value,width,size,font='body') {
 
 function orderPdfBytes(order,isNote,customer) {
   const code = orderNumber(order,isNote?'NV':'PV');
-  const title = isNote?'Nota de venda':'Pedido de venda';
+  const title = isNote?'Nota de venda':order.cancelled_at?'Pedido cancelado':'Pedido de venda';
   const issueDate = orderDate.format(new Date(isNote?order.issued_at:order.created_at));
   const left = 38;
   const right = 557;
@@ -5228,16 +5252,61 @@ orderElement('closeOrderEmail').addEventListener('click',()=>orderEmailDialog.cl
 orderEmailDialog.addEventListener('close',()=>{emailDocument = undefined;});
 
 orderElement('ordersList').addEventListener('click',event=>{
-  const button = event.target.closest('[data-order-view],[data-order-note],[data-order-edit],[data-order-prepare-note]');
+  const button = event.target.closest('[data-order-view],[data-order-note],[data-order-edit],[data-order-prepare-note],[data-order-cancel]');
   if (!button) return;
   const order = loadedOrders.find(item=>item.id===(button.dataset.orderNote || button.dataset.orderView ||
-    button.dataset.orderEdit || button.dataset.orderPrepareNote));
+    button.dataset.orderEdit || button.dataset.orderPrepareNote || button.dataset.orderCancel));
   if (!order) return;
   if (button.dataset.orderEdit) {
     void openOrderEditor(order);
+  } else if (button.dataset.orderCancel) {
+    if (activeSession.role!=='admin' || order.cancelled_at) return;
+    orderToCancel = order;
+    orderElement('orderCancellationSummary').textContent = orderNumber(order)+' · '+order.buyer;
+    orderElement('orderCancellationNote').hidden = !order.issued_at;
+    orderElement('orderCancellationError').textContent = '';
+    cancellationDialog.showModal();
   } else {
     showOrderDetail(order,button.dataset.orderNote ? 'note' : 'order');
     if (button.dataset.orderPrepareNote && activeSession.role==='admin') orderElement('issueSalesNote').focus();
+  }
+});
+orderElement('keepOrder').addEventListener('click',()=>cancellationDialog.close());
+cancellationDialog.addEventListener('cancel',event=>{if (cancellingOrder) event.preventDefault();});
+cancellationDialog.addEventListener('close',()=>{orderToCancel = undefined;});
+orderElement('orderCancellationForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (!orderToCancel || cancellingOrder || activeSession?.role!=='admin') return;
+  const order = orderToCancel;
+  const session = activeSession;
+  const submit = orderElement('confirmCancelOrder');
+  const back = orderElement('keepOrder');
+  const message = orderElement('orderCancellationError');
+  cancellingOrder = true;
+  submit.disabled = back.disabled = true;
+  message.textContent = '';
+  try {
+    let [saved] = await orderRequest({
+      id:'eq.'+order.id,revision:'eq.'+order.revision,cancelled_at:'is.null'
+    },{method:'PATCH',body:{cancelled_at:new Date().toISOString()}});
+    if (!saved) [saved] = await orderRequest({id:'eq.'+order.id});
+    if (activeSession!==session) return;
+    if (!saved?.cancelled_at) {
+      if (saved) {
+        orderToCancel = saved;
+        orderElement('orderCancellationNote').hidden = !saved.issued_at;
+      }
+      throw new Error('O pedido mudou. Confira a lista antes de confirmar novamente.');
+    }
+    loadedOrders = loadedOrders.map(item=>item.id===saved.id?saved:item);
+    renderOrders();
+    cancellationDialog.close();
+    orderElement('ordersStatus').textContent = orderNumber(saved)+' cancelado.';
+  } catch (error) {
+    if (activeSession===session) message.textContent = error.message;
+  } finally {
+    cancellingOrder = false;
+    submit.disabled = back.disabled = false;
   }
 });
 orderElement('newSalesOrder').addEventListener('click',()=>{
@@ -5265,6 +5334,12 @@ orderForm.addEventListener('submit',saveSalesOrder);
 orderDialog.addEventListener('cancel',event=>{if (savingOrder) event.preventDefault();});
 for (const id of ['cancelSalesOrder','closeSalesOrder']) orderElement(id).addEventListener('click',()=>orderDialog.close());
 orderElement('closeOrderDetail').addEventListener('click',()=>detailDialog.close());
+orderElement('editOrderFromDetail').addEventListener('click',()=>{
+  if (!selectedOrder || selectedOrderIsNote || !canEditOrder(selectedOrder)) return;
+  const order = selectedOrder;
+  detailDialog.close();
+  void openOrderEditor(order);
+});
 orderElement('representativeLogout').addEventListener('click',endAdminSession);
 
 const buyerInput = orderForm.elements.buyer;
@@ -6478,7 +6553,7 @@ paymentTermRows.addEventListener('click',event=>{
 });
 
 function canEditOrder(order) {
-  return activeSession.role==='admin' || (activeSession.role==='representative' && !order.issued_at);
+  return !order.cancelled_at && (activeSession?.role==='admin' || (activeSession?.role==='representative' && !order.issued_at));
 }
 
 function renderOrderProducts(items) {
