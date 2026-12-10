@@ -393,6 +393,23 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
   #supplierForm{padding-inline:12px}
   #supplierForm .formfooter{margin-inline:-12px;padding-inline:12px}
 }
+.registry-billing{margin-top:10px;border:1px solid var(--line);border-radius:8px}
+.registry-billing summary{cursor:pointer;padding:7px 10px;background:#edf3ef;color:#174637;font-weight:750}
+.registry-billing-body{display:grid;gap:6px;padding:6px}
+#supplierForm .registry-billing fieldset{margin:0;padding:5px 8px 7px}
+.registry-billing legend{color:#174637;font-size:13px;font-weight:750}
+.registry-billing-grid,.billing-pair,.billing-seller{display:grid;gap:5px 8px;align-items:end}
+.registry-billing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.billing-pair{grid-template-columns:minmax(88px,1fr) minmax(0,2.5fr)}
+.billing-pair-even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.billing-seller{grid-template-columns:minmax(70px,120px) minmax(0,1fr) auto;margin:0 0 5px}
+.registry-billing label{display:grid;gap:2px;min-width:0;font-size:13px}
+.registry-billing input:not([type=checkbox]),.registry-billing select{width:100%;min-width:0;min-height:31px;padding:4px 7px;font-size:13px}
+.registry-billing .billing-checks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:3px 0}
+.registry-billing .billing-checks label{display:inline-flex;align-items:center;gap:5px}
+.registry-billing input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#174637}
+.billing-print-grid{grid-template-columns:1fr 1fr 2fr 1fr}
+@media(max-width:700px){.registry-billing-grid{grid-template-columns:minmax(0,1fr)}.billing-print-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .payment-picker-heading{margin-bottom:5px}
 .payment-picker-heading label{font-weight:700;font-size:13px}
 .payment-picker-heading button{padding:4px 8px;font-size:12px}
@@ -840,6 +857,87 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div id="registryEmailRows"></div>
 <button type="button" id="addRegistryEmail">+ Adicionar e-mail</button>
 </fieldset></div>
+
+<details id="registryBilling" class="registry-billing" hidden>
+<summary>Dados de faturamento</summary>
+<div class="registry-billing-body">
+<fieldset><legend>Condições comerciais</legend>
+<div class="registry-billing-grid">
+<div class="billing-pair" role="group" aria-label="Portador">
+<label>Cód. do portador<input data-billing="carrierCode" maxlength="32"></label>
+<label>Portador<input data-billing="carrierName" maxlength="160"></label>
+</div>
+<div class="billing-pair" role="group" aria-label="Condição de pagamento">
+<label>Cód. da condição<input data-billing="paymentCode" maxlength="32"></label>
+<label>Condição de pagamento<input data-billing="paymentName" maxlength="160" list="registryBillingPaymentNames"></label>
+<datalist id="registryBillingPaymentNames"></datalist>
+</div>
+<div class="billing-pair" role="group" aria-label="Convênio">
+<label>Cód. do convênio<input data-billing="agreementCode" maxlength="32"></label>
+<label>Convênio<input data-billing="agreementName" maxlength="160"></label>
+</div>
+<label>Tabela de preço<select data-billing="priceTable" id="registryBillingPriceTable"><option value="">Selecione</option></select></label>
+</div>
+</fieldset>
+
+<fieldset><legend>Vendedores</legend>
+<div id="registryBillingSellers"></div>
+<button type="button" class="redirect" id="addRegistryBillingSeller">+ Adicionar vendedor</button>
+<template id="registryBillingSellerTemplate">
+<div class="billing-seller">
+<label>Código<input data-seller="code" maxlength="32"></label>
+<label>Nome<input data-seller="name" maxlength="160"></label>
+<button type="button" class="redirect" data-remove-billing-seller aria-label="Remover vendedor">Remover</button>
+</div>
+</template>
+</fieldset>
+
+<fieldset><legend>Impostos</legend>
+<div class="billing-checks">
+<label><input type="checkbox" data-billing="taxSubstitute">Cliente substituto tributário</label>
+<label><input type="checkbox" data-billing="noIcmsReduction">Sem redução de ICMS</label>
+<label><input type="checkbox" data-billing="noIcmsDeferral">Sem diferimento de ICMS</label>
+<label><input type="checkbox" data-billing="icmsRelief">Possui desoneração de ICMS</label>
+</div>
+<div class="registry-billing-grid">
+<div class="billing-pair" role="group" aria-label="CNAE fiscal">
+<label>Cód. do CNAE<input data-billing="cnaeCode" maxlength="32"></label>
+<label>CNAE fiscal<input data-billing="cnaeName" maxlength="160"></label>
+</div>
+<div class="billing-pair billing-pair-even">
+<label>MVA/IVA (%)<input data-billing="mvaPercent" data-percent inputmode="decimal" maxlength="14"></label>
+<label>Carga tributária (%)<input data-billing="taxBurdenPercent" data-percent inputmode="decimal" maxlength="14"></label>
+</div>
+</div>
+</fieldset>
+
+<fieldset><legend>Retenções dos serviços e produtos</legend>
+<div class="billing-checks">
+<label><input type="checkbox" data-billing="withholdPisCofins">PIS/COFINS</label>
+<label><input type="checkbox" data-billing="withholdInss">INSS</label>
+<label><input type="checkbox" data-billing="withholdIrrf">IRRF</label>
+<label><input type="checkbox" data-billing="withholdCsll">CSLL</label>
+<label><input type="checkbox" data-billing="withholdIssqn">ISSQN</label>
+<label><input type="checkbox" data-billing="otherWithholdings">Outras retenções</label>
+</div>
+<div class="registry-billing-grid">
+<label>Redução da base do INSS (%)<input data-billing="inssBaseReductionPercent" data-percent inputmode="decimal" maxlength="14"></label>
+</div>
+</fieldset>
+
+<fieldset><legend>Comissão e impressão</legend>
+<div class="registry-billing-grid billing-print-grid">
+<label>Comissão de venda (%)<input data-billing="commissionPercent" data-percent inputmode="decimal" maxlength="14"></label>
+<label>Matrícula<input data-billing="enrollment" maxlength="64"></label>
+<label>Natureza da operação da NFS-e<input data-billing="nfseOperation" maxlength="160"></label>
+<label>Imprime boleto<select data-billing="printBankSlip"><option value="">Selecione</option><option value="yes">Sim</option><option value="no">Não</option></select></label>
+</div>
+<div class="billing-checks">
+<label><input type="checkbox" data-billing="printSecondDescription">Imprime a segunda descrição do produto</label>
+</div>
+</fieldset>
+</div>
+</details>
 
 <div class="formfooter"><button type="button" id="downloadBlankCustomerPdf">Baixar ficha em branco (PDF)</button><button type="button" id="cancelSupplier">Cancelar</button><button type="submit" class="primary" id="saveSupplier">Salvar cadastro</button><button type="submit" id="saveAnotherSupplier">Salvar e cadastrar outro</button></div>
 </form></dialog>
@@ -1748,6 +1846,7 @@ function fillSupplierForm(record) {
   inputs.farms.value = (record.farms || []).join('\n');
   fillRegistryEmails(record);
   fillRegistryContacts(record);
+  fillCustomerBilling(record);
 }
 function updateRegistryRole(requestedRole) {
   const inputs = $('supplierForm').elements;
@@ -1764,6 +1863,7 @@ function updateRegistryRole(requestedRole) {
   inputs.doc.required = includesSupplier;
   $('registryXml').hidden = !includesSupplier;
   $('registryFarms').hidden = !includesSupplier;
+  registryBilling.hidden = select.value!=='customer' && select.value!=='both';
 }
 function customerByDocument(doc) {
   return doc?registeredCustomers().find(item=>normalizeDocument(item.doc || '')===doc):null;
@@ -1802,6 +1902,8 @@ function openRegistryDialog({doc='',customerId='',fromPurchase=false,fromSale=fa
   const supplier = findRegistered(doc || customer?.doc || '');
   supplierContext = {fromPurchase,fromSale,fromExpense,fromOrder,supplierDoc:'',customerId:''};
   form.reset();
+  registryBilling.open = false;
+  fillCustomerBilling();
   fillRegistryEmails();
   fillRegistryContacts();
   $('supplierStatus').textContent = '';
@@ -2142,7 +2244,10 @@ async function saveRegistryRecord(event) {
   }
   const record = {doc,...Object.fromEntries(supplierFields.map(([fieldName])=>[fieldName,value(fieldName)])),
     name,farms:[...new Set(value('farms').split('\n').map(farm=>farm.trim()).filter(Boolean))]};
-  try { Object.assign(record,readRegistryContacts(),readRegistryEmails()); } catch (error) { return supplierStatus(error.message,true); }
+  try {
+    Object.assign(record,readRegistryContacts(),readRegistryEmails());
+    if (includesCustomer) record.billing = readCustomerBilling();
+  } catch (error) { return supplierStatus(error.message,true); }
   record.uf = record.uf.toUpperCase();
   const previous = previousSupplier || clients.find(item=>item.id===supplierContext.customerId);
   if (!record.address || record.address===previous?.address) record.address = addressLine(record) || record.address;
@@ -2167,8 +2272,10 @@ async function saveRegistryRecord(event) {
   const next = structuredClone(state);
   if (includesSupplier) {
     const index = next.suppliers.findIndex(item=>item.doc===supplierContext.supplierDoc);
-    if (index===-1) next.suppliers.push(record);
-    else next.suppliers[index] = record;
+    const supplier = {...record};
+    delete supplier.billing;
+    if (index===-1) next.suppliers.push(supplier);
+    else next.suppliers[index] = supplier;
   }
   let saleId = 'fornecedor:'+doc;
   if (includesCustomer) {
@@ -5589,6 +5696,90 @@ let buyerSearchVersion = 0;
 const buyerSearchKey = value => value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
 const cleanBuyerName = value => value.trim().replace(/\s+/g,' ');
 
+const registryBilling = orderElement('registryBilling');
+const billingFields = [...registryBilling.querySelectorAll('[data-billing]')];
+const billingSellerRows = orderElement('registryBillingSellers');
+const billingSellerLimit = 20;
+
+for (const table of document.querySelectorAll('#catalogPriceTables [data-price-table]')) {
+  orderElement('registryBillingPriceTable').add(new Option(table.textContent.trim(),table.dataset.priceTable));
+}
+
+function safeCustomerBilling(billing) {
+  if (!billing || typeof billing!=='object' || Array.isArray(billing)) return undefined;
+  const values = {};
+  for (const input of billingFields) {
+    const key = input.dataset.billing;
+    const value = billing[key];
+    if (input.type==='checkbox') {
+      if (value===true) values[key] = true;
+    } else if (input instanceof HTMLSelectElement) {
+      if (value && [...input.options].some(option=>option.value===value)) values[key] = value;
+    } else if (typeof value==='string' && value.trim()) {
+      values[key] = value.trim().slice(0,input.maxLength);
+    }
+  }
+  if (Array.isArray(billing.sellers)) {
+    const sellers = billing.sellers.slice(0,billingSellerLimit).map(seller=>({
+      code:typeof seller?.code==='string'?seller.code.trim().slice(0,32):'',
+      name:typeof seller?.name==='string'?seller.name.trim().slice(0,160):''
+    })).filter(seller=>seller.code || seller.name);
+    if (sellers.length) values.sellers = sellers;
+  }
+  return values;
+}
+
+function addRegistryBillingSeller(seller={}) {
+  const row = orderElement('registryBillingSellerTemplate').content.firstElementChild.cloneNode(true);
+  row.querySelector('[data-seller=code]').value = seller.code || '';
+  row.querySelector('[data-seller=name]').value = seller.name || '';
+  billingSellerRows.append(row);
+  orderElement('addRegistryBillingSeller').disabled = billingSellerRows.children.length>=billingSellerLimit;
+  return row;
+}
+
+function fillCustomerBilling(record={}) {
+  const billing = safeCustomerBilling(record.billing) || {};
+  for (const input of billingFields) {
+    const value = billing[input.dataset.billing];
+    if (input.type==='checkbox') input.checked = value===true;
+    else input.value = value || '';
+  }
+  billingSellerRows.replaceChildren();
+  orderElement('addRegistryBillingSeller').disabled = false;
+  for (const seller of billing.sellers || []) addRegistryBillingSeller(seller);
+}
+
+function readCustomerBilling() {
+  const values = {};
+  for (const input of billingFields) {
+    const value = input.type==='checkbox'?input.checked:input.value.trim();
+    if (value && input.hasAttribute('data-percent') && !/^\d+(?:[.,]\d+)?$/.test(value)) {
+      registryBilling.open = true;
+      input.focus();
+      throw new Error('Confira o percentual no campo '+input.labels[0].textContent.trim()+'.');
+    }
+    values[input.dataset.billing] = value;
+  }
+  values.sellers = [...billingSellerRows.children].map(row=>({
+    code:row.querySelector('[data-seller=code]').value,
+    name:row.querySelector('[data-seller=name]').value
+  }));
+  return safeCustomerBilling(values);
+}
+
+orderElement('addRegistryBillingSeller').addEventListener('click',()=>addRegistryBillingSeller().querySelector('input').focus());
+billingSellerRows.addEventListener('click',event=>{
+  const button = event.target.closest('[data-remove-billing-seller]');
+  if (!button) return;
+  button.closest('.billing-seller').remove();
+  orderElement('addRegistryBillingSeller').disabled = false;
+  orderElement('addRegistryBillingSeller').focus();
+});
+registryBilling.addEventListener('toggle',()=>{
+  if (registryBilling.open && !registryBilling.hidden && !paymentTerms.length) void refreshPaymentTerms();
+});
+
 function safeBuyerDetails(record) {
   if (!record) return {};
   const details = Object.fromEntries(supplierFields.map(([field])=>field)
@@ -5596,6 +5787,8 @@ function safeBuyerDetails(record) {
     .map(field=>[field,record[field].slice(0,field==='contactName'?120:300)]));
   if (Array.isArray(record.emails)) details.emails = configuredContactEmails(record);
   if (Array.isArray(record.contacts)) details.contacts = configuredRegistryContacts(record);
+  const billing = safeCustomerBilling(record.billing);
+  if (billing) details.billing = billing;
   return details;
 }
 
@@ -5751,10 +5944,13 @@ function openRepresentativeRegistry(name,fromOrder=true,buyer) {
   if (buyer && buyer.created_by!==activeSession.userId) return;
   representativeClientContext = {fromOrder,id:buyer?.id};
   sharedRegistryForm.reset();
+  registryBilling.open = false;
+  registryBilling.hidden = false;
   const record = buyer ? {...safeBuyerDetails(buyer.details),name:buyer.name,
     doc:buyer.document,phone:buyer.phone,email:buyer.email} : {};
   fillRegistryEmails(record);
   fillRegistryContacts(record);
+  fillCustomerBilling(record);
   const fields = sharedRegistryForm.elements;
   fields.registryRole.value = 'customer';
   for (const [key] of supplierFields) fields[key].value = record[key] || '';
@@ -5815,7 +6011,10 @@ function initRepresentativeRegistry() {
       status('Confira o nome e o CPF ou CNPJ do cliente.',true);
       return;
     }
-    try { Object.assign(record,readRegistryContacts(),readRegistryEmails()); } catch (error) { return status(error.message,true); }
+    try {
+      Object.assign(record,readRegistryContacts(),readRegistryEmails());
+      record.billing = readCustomerBilling();
+    } catch (error) { return status(error.message,true); }
     record.uf = record.uf.toUpperCase();
     record.address ||= addressLine(record);
     savingRepresentativeBuyer = true;
@@ -6659,6 +6858,7 @@ function renderPaymentTerms(selected=paymentPicker.value) {
   paymentPicker.replaceChildren(...options);
   paymentPicker.value = options.some(option=>option.value===selected)?selected:'';
   showPaymentPreview();
+  orderElement('registryBillingPaymentNames').replaceChildren(...[...new Set(ordered.map(term=>term.name))].map(name=>new Option(name)));
   if (!paymentTermRows.isConnected) return;
   paymentTermRows.innerHTML = ordered.map(term=>'<tr><td><strong>'+orderEsc(term.name)+'</strong></td><td>'+
     orderEsc(paymentKinds[term.kind])+'</td><td>'+orderEsc(term.days.join(' / '))+'</td><td><button type="button" class="redirect" data-edit-payment-term="'+
