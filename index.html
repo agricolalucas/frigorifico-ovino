@@ -444,7 +444,30 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #saleInvoiceDialog .saleInvoiceBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 24px}
 #saleInvoiceContent{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
 #saleInvoiceContent .saleDetailFacts{margin:0}
-#saleInvoiceContent .saleDetailSection{margin-top:12px}
+#saleInvoiceContent .saleDetailFacts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#saleInvoiceContent dd{margin:2px 0 0}
+#saleInvoiceHomologationForm .fiscalParties,#saleInvoiceHomologationForm .fiscalSheet{grid-column:1/-1;min-width:0}
+#saleInvoiceHomologationForm .fiscalParties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#saleInvoiceHomologationForm .fiscalParty{border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0}
+#saleInvoiceHomologationForm .fiscalParty h4,#saleInvoiceHomologationForm .fiscalSheet h4{margin:0;padding:9px 12px;background:#e8f0ea;color:#174b37;font-size:14px;border-bottom:1px solid var(--line)}
+#saleInvoiceHomologationForm .fiscalParty .fiscalPartyFields{padding:10px 12px;display:grid;gap:12px}
+#saleInvoiceHomologationForm .fiscalParty fieldset{border:0;padding:0}
+#saleInvoiceHomologationForm .fiscalParty legend{padding:0;margin-bottom:5px;font-size:12px}
+#saleInvoiceHomologationForm .fiscalParty .field{font-size:12px}
+#saleInvoiceHomologationForm .fiscalParty :is(input,select){min-height:36px;padding:6px 8px}
+#saleInvoiceHomologationForm .fiscalPartyBuyer{display:flex;gap:6px 16px;flex-wrap:wrap;margin:0;font-size:13px}
+#saleInvoiceHomologationForm .fiscalSheet{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+#saleInvoiceHomologationForm .fiscalSheetScroll{overflow-x:auto}
+#saleInvoiceHomologationForm .fiscalSheet table{border-collapse:collapse;width:100%;min-width:620px;font-size:13px}
+#saleInvoiceHomologationForm .fiscalSheet :is(th,td){padding:5px 9px;border:1px solid var(--line);text-align:left;white-space:nowrap}
+#saleInvoiceHomologationForm .fiscalSheet thead th{background:#f1f5f2}
+#saleInvoiceHomologationForm .fiscalSheet tbody tr:nth-child(even){background:#f7faf8}
+#saleInvoiceHomologationForm .fiscalSheet .num{text-align:right;font-variant-numeric:tabular-nums}
+#saleInvoiceHomologationForm .fiscalSheet .field{margin:0;gap:1px;min-width:0}
+#saleInvoiceHomologationForm .fiscalSheet input{width:100%;min-width:82px;min-height:30px;padding:3px 6px;font-size:13px;font-variant-numeric:tabular-nums}
+#saleInvoiceHomologationForm .fiscalSheet .fiscalCatalogNote{font-size:10px;white-space:nowrap}
+#saleInvoiceHomologationForm .fiscalSheet tfoot td{background:#e8f0ea;font-weight:750}
+
 #saleInvoiceContent dd{overflow-wrap:anywhere}
 #saleInvoiceHomologationForm [data-fiscal-editor]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
 #saleInvoiceHomologationForm fieldset{margin:0;border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px;min-width:0}
@@ -456,13 +479,13 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #saleInvoiceHomologationForm .field[hidden]{display:none}
 #saleInvoiceHomologationForm .field :is(input,select){min-width:0;width:100%}
 #saleInvoiceHomologationForm .fiscalItemHeading{grid-column:1/-1;margin:3px 0 0;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;color:#34584a}
-#saleInvoiceHomologationForm .fiscalItemAmounts{margin:0 0 8px;color:#526456;font-size:13px}
 #saleInvoiceHomologationForm .fiscalCatalogNote{display:block;color:#375f4d;font-size:12px;font-weight:500;line-height:1.2}
 #saleInvoiceHomologationForm [data-fiscal-group="duplicata"],#saleInvoiceHomologationForm fieldset>button,#saleInvoiceHomologationForm details{margin-top:10px}
 #saleInvoiceHomologationForm .saleInvoiceReviewActions{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
 #saleInvoiceHomologationForm .saleInvoiceReviewActions .formfooter{margin:0;gap:8px}
 #saleInvoiceReview:not(:empty){display:block;background:#eef5ef;padding:8px;margin-bottom:8px;border-radius:6px}
 @media(max-width:850px){
+  #saleInvoiceHomologationForm .fiscalParties{grid-template-columns:minmax(0,1fr)}
   #saleInvoiceHomologationForm [data-fiscal-editor]{grid-template-columns:minmax(0,1fr)}
   #saleInvoiceHomologationForm :is([data-fiscal-group="main"],[data-fiscal-group="item"])>.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -827,6 +850,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="dialoghead"><div><h2 id="saleInvoiceTitle">Emitir NF-e</h2><small class="saleInvoiceMode">SEFAZ-MT · Homologação · Sem valor fiscal</small></div><button type="button" id="closeSaleInvoice" aria-label="Fechar emissão de NF-e">✕</button></div>
 <div class="saleInvoiceBody">
 <div id="saleInvoiceContent"></div>
+<div id="saleInvoiceSavedItems" hidden></div>
 <section id="saleInvoiceHomologation" class="saleDetailSection" hidden>
 <h3>Dados fiscais da NF-e</h3>
 <form id="saleInvoiceHomologationForm" hidden>
@@ -3193,9 +3217,9 @@ function showSaleInvoice(sale) {
     ['Total da venda',formatMoney(sale.total)]
   ];
   $('saleInvoiceTitle').textContent = 'Emitir NF-e · '+(sale.reference || sale.id);
-  $('saleInvoiceContent').innerHTML = '<dl class="saleDetailFacts">'+facts.map(([label,value])=>
-    '<div><dt>'+label+'</dt><dd>'+escapeHtml(value)+'</dd></div>').join('')+'</dl>'+
-    '<section class="saleDetailSection"><h3>Produtos da venda</h3>'+saleProductsTable(sale)+'</section>';
+  $('saleInvoiceContent').innerHTML = '<dl class="saleDetailFacts">'+facts.slice(2).map(([label,value])=>
+    '<div><dt>'+label+'</dt><dd>'+escapeHtml(value)+'</dd></div>').join('')+'</dl>';
+  $('saleInvoiceSavedItems').innerHTML = '<section class="saleDetailSection"><h3>Produtos da venda</h3><p>Comprador: '+escapeHtml(sale.customer)+'</p>'+saleProductsTable(sale)+'</section>';
   const copyArea = $('saleInvoiceText');
   copyArea.hidden = true;
   copyArea.value = ['Venda '+sale.id,...facts.map(([label,value])=>label+': '+value),'','Produtos',
@@ -3224,12 +3248,13 @@ function openSaleInvoiceHomologation(sale,documentNumber,contact) {
   $('transmitSaleInvoice').disabled = true;
   clearSaleInvoiceDanfe();
   if (window.FrigOvinoFiscal && saleInvoiceEndpoint) {
-    window.FrigOvinoFiscal.mount({...sale,fiscalCustomer:sale.fiscalCustomer || contact},form);
+    window.FrigOvinoFiscal.mount({...sale,customerDocument:documentNumber,fiscalCustomer:sale.fiscalCustomer || contact},form);
     void fillSaleInvoiceCatalog(sale.items,form,selectedFiscalSale);
     showFiscalSaleResult({state:'new'});
     void fiscalSaleRequest('/status');
   } else {
     form.hidden = true;
+    $('saleInvoiceSavedItems').hidden = false;
     $('saleInvoiceHomologationStatus').textContent = 'O emissor interno está indisponível.';
   }
 }
@@ -3260,6 +3285,7 @@ $('saleInvoiceDialog').addEventListener('close',()=>{
 
 function showFiscalSaleResult(result) {
   $('saleInvoiceHomologationForm').hidden = result?.state!=='new';
+  $('saleInvoiceSavedItems').hidden = result?.state==='new';
   $('consultSaleInvoice').hidden = result?.state!=='pending';
   $('downloadSaleInvoiceXml').hidden = result?.state!=='authorized';
   $('showSaleInvoiceDanfe').hidden = result?.state!=='authorized';
@@ -3341,6 +3367,7 @@ async function fiscalSaleRequest(path,{file,fiscal}={}) {
     if (selectedFiscalSale!==selection) return;
     if (path==='/emitir') {
       $('saleInvoiceHomologationForm').hidden = true;
+      $('saleInvoiceSavedItems').hidden = false;
       $('consultSaleInvoice').hidden = false;
     }
     status.textContent = error.message || 'Volte à venda para verificar a situação da NF-e.';

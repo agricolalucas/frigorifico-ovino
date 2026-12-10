@@ -13,7 +13,7 @@
     .normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
 
   function fillCatalog(form, items, products) {
-    const sections = form.querySelectorAll('[data-fiscal-group="item"]');
+    const sections = form.querySelectorAll('[data-fiscal-group="product"]');
     items.forEach((item,index)=>{
       const candidates = item.product_id ? products.filter(product=>String(product.id)===String(item.product_id))
         : item.code ? products.filter(product=>String(product.code)===String(item.code))
@@ -72,11 +72,6 @@
       }
       input.value = values[def.name] ?? '';
       wrap.append(input);
-      if (input.name==='ncm' && input.value) wrap.append(Object.assign(make('small','Do cadastro do produto'),{className:'fiscalCatalogNote'}));
-      if (input.name==='ncm' || input.name==='codigo') input.addEventListener('input',()=>{
-        input.dataset.edited = 'true';
-        wrap.querySelector('.fiscalCatalogNote')?.remove();
-      });
       layout.append(wrap);
     }
     section.append(layout);
@@ -89,38 +84,122 @@
       .filter(el=>!el.disabled).map(el=>[el.name,el.value.trim()]));
   }
 
+  function party(parent,title) {
+    const card = Object.assign(make('section'),{className:'fiscalParty'});
+    const fields = Object.assign(make('div'),{className:'fiscalPartyFields'});
+    card.append(make('h4',title),fields);
+    parent.append(card);
+    return fields;
+  }
+
+  const money = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+  const weight = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3});
+
+  function productSheet(editor,sale) {
+    const sheet = Object.assign(make('section'),{className:'fiscalSheet'});
+    sheet.append(make('h4','Produtos da venda'));
+    const scroll = Object.assign(make('div'),{className:'fiscalSheetScroll',tabIndex:0});
+    scroll.setAttribute('role','region');
+    scroll.setAttribute('aria-label','Tabela de produtos da venda');
+    const table = make('table');
+    const head = table.createTHead().insertRow();
+    for (const [index,title] of ['Produto','Código','NCM','Peso (kg)','Preço por kg','Total'].entries()) {
+      const cell = make('th',title);
+      cell.scope = 'col';
+      if (index>=3) cell.className = 'num';
+      head.append(cell);
+    }
+    const body = table.createTBody();
+    for (const item of sale.items) {
+      const row = body.insertRow();
+      row.dataset.fiscalGroup = 'product';
+      const title = make('th',item.product);
+      title.scope = 'row';
+      row.append(title);
+      for (const [name,label,value] of [['codigo','Código',item.code||''],['ncm','NCM',normalizeNcm(item.ncm)]]) {
+        const control = Object.assign(make('div'),{className:'field'});
+        const input = make('input');
+        input.name = name;
+        input.inputMode = 'numeric';
+        input.autocomplete = 'off';
+        input.required = true;
+        input.value = value;
+        input.setAttribute('aria-label',label+' de '+item.product);
+        control.append(input);
+        if (name==='ncm') {
+          input.pattern = '[0-9]{8}';
+          input.maxLength = 8;
+          if (value) control.append(Object.assign(make('small','Do cadastro do produto'),{className:'fiscalCatalogNote'}));
+        }
+        input.addEventListener('input',()=>{
+          input.dataset.edited = 'true';
+          control.querySelector('.fiscalCatalogNote')?.remove();
+        });
+        row.insertCell().append(control);
+      }
+      for (const value of [weight.format(item.weight/1000),money.format(item.price/100),money.format(item.total/100)]) {
+        const cell = row.insertCell();
+        cell.className = 'num';
+        cell.textContent = value;
+      }
+    }
+    const footer = table.createTFoot().insertRow();
+    const label = footer.insertCell();
+    label.colSpan = 5;
+    label.textContent = 'Total dos produtos';
+    const total = footer.insertCell();
+    total.className = 'num';
+    total.textContent = money.format(sale.total/100);
+    scroll.append(table);
+    sheet.append(scroll);
+    editor.append(sheet);
+  }
+
   function fiscalFields(sale,form) {
     const editor = form.querySelector('[data-fiscal-editor]');
     editor.replaceChildren();
     const customer = sale.fiscalCustomer || {};
     const addressBook = customer.details || customer;
+    const parties = Object.assign(make('div'),{className:'fiscalParties'});
+    const seller = party(parties,'Vendedor · Emitente');
+    group(seller,'emitente','Dados fiscais',[
+      field('emitente','Razão social',{required:true}),
+      field('ieEmitente','Inscrição estadual',{required:true,pattern:'[0-9]{2,14}'}),
+      choices('crt','Regime tributário (CRT)',[['1','1 · Simples Nacional'],['2','2 · Simples, excesso de sublimite'],['3','3 · Regime normal'],['4','4 · MEI']])
+    ],{emitente:'FRIGOVINO LTDA',ieEmitente:'00132229463'});
+    group(seller,'enderecoEmitente','Endereço',address,{
+      logradouro:'AREA RURAL',numeroEndereco:'S/N',bairro:'A. RURAL L. DO RIO VERDE',
+      municipio:'LUCAS DO RIO VERDE',codigoMunicipio:'5105259',cep:'78467899'
+    });
+
+    const buyer = party(parties,'Comprador · Destinatário');
+    const buyerIdentity = Object.assign(make('p'),{className:'fiscalPartyBuyer'});
+    buyerIdentity.append(make('strong',sale.customer),make('span',sale.customerDocument||''));
+    buyer.append(buyerIdentity);
+    group(buyer,'destinatario','Dados fiscais',[
+      choices('indicadorIE','Contribuinte do ICMS',[['1','1 · Contribuinte'],['2','2 · Isento'],['9','9 · Não contribuinte']]),
+      field('ieDestinatario','Inscrição estadual'),
+      field('emailDestinatario','E-mail',{type:'email'})
+    ],{ieDestinatario:addressBook.ie||addressBook.stateRegistration||'',emailDestinatario:customer.email||''});
+    group(buyer,'enderecoDestinatario','Endereço',address,{
+      logradouro:addressBook.street||'',numeroEndereco:addressBook.number||'',complemento:addressBook.extra||'',
+      bairro:addressBook.district||'',municipio:addressBook.city||'',codigoMunicipio:addressBook.cityCode||'',
+      cep:String(addressBook.zip||'').replace(/\D/g,''),fone:String(customer.phone||'').replace(/\D/g,'')
+    });
+
+    productSheet(editor,sale);
+    editor.append(parties);
     group(editor,'main','Identificação da nota',[
       field('serie','Série da homologação',{required:true,pattern:'[0-9]{1,3}'}),
       field('numero','Número da NF-e de teste',{required:true,pattern:'[1-9][0-9]{0,8}'}),
       field('natureza','Natureza da operação',{required:true}),
       choices('consumidorFinal','Consumidor final',[['0','Não'],['1','Sim']]),
       choices('presenca','Indicador de presença',[['0','Não se aplica'],['1','Presencial'],['2','Internet'],['3','Teleatendimento'],['5','Presencial fora do estabelecimento'],['9','Outros']]),
-      field('emitente','Razão social do emitente',{required:true}),
-      field('ieEmitente','Inscrição estadual do emitente',{required:true,pattern:'[0-9]{2,14}'}),
-      choices('crt','Regime tributário (CRT)',[['1','1 · Simples Nacional'],['2','2 · Simples, excesso de sublimite'],['3','3 · Regime normal'],['4','4 · MEI']]),
-      choices('indicadorIE','Contribuinte do ICMS',[['1','1 · Contribuinte'],['2','2 · Isento'],['9','9 · Não contribuinte']]),
-      field('ieDestinatario','Inscrição estadual do destinatário'),
-      field('emailDestinatario','E-mail do destinatário',{type:'email'}),
       field('observacoes','Informações complementares')
-    ],{emitente:'FRIGOVINO LTDA',ieEmitente:'00132229463',
-       ieDestinatario:addressBook.ie||addressBook.stateRegistration||'',emailDestinatario:customer.email||''});
-    group(editor,'enderecoEmitente','Endereço do emitente',address,{
-      logradouro:'AREA RURAL',numeroEndereco:'S/N',bairro:'A. RURAL L. DO RIO VERDE',
-      municipio:'LUCAS DO RIO VERDE',codigoMunicipio:'5105259',cep:'78467899'
-    });
-    group(editor,'enderecoDestinatario','Endereço do destinatário',address,{
-      logradouro:addressBook.street||'',numeroEndereco:addressBook.number||'',complemento:addressBook.extra||'',
-      bairro:addressBook.district||'',municipio:addressBook.city||'',codigoMunicipio:addressBook.cityCode||'',
-      cep:String(addressBook.zip||'').replace(/\D/g,''),fone:String(customer.phone||'').replace(/\D/g,'')
-    });
-    for (const [index, item] of sale.items.entries()) {
-      const section = group(editor,'item',`Item ${index+1} · ${item.product}`,[
-        field('codigo','Código do produto',{required:true}), field('ncm','NCM',{required:true,pattern:'[0-9]{8}'}),
+    ]);
+
+    for (const item of sale.items) {
+      const section = group(editor,'item',`Tributos · ${item.product}`,[
         field('cest','CEST (quando aplicável)',{pattern:'[0-9]{7}'}),
         field('gtin','GTIN ou SEM GTIN',{required:true}),
         field('cfop','CFOP',{required:true,pattern:'5[0-9]{3}'}),
@@ -139,11 +218,7 @@
         field('cstCOFINS','CST da COFINS',{required:true}),decimal('baseCOFINS','Base COFINS'),decimal('aliquotaCOFINS','COFINS (%)'),
         {heading:'Valores adicionais do item'},
         decimal('frete','Frete'),decimal('seguro','Seguro'),decimal('desconto','Desconto'),decimal('outrasDespesas','Outras despesas')
-      ],{codigo:item.code||'',ncm:normalizeNcm(item.ncm)});
-      const amounts = make('p',`${(item.weight/1000).toLocaleString('pt-BR')} kg · Subtotal ${(item.total/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`);
-      amounts.className = 'fiscalItemAmounts';
-      section.insertBefore(amounts,section.children[1]);
-      editor.insertBefore(section,editor.querySelector('[data-fiscal-group="enderecoEmitente"]'));
+      ]);
       const controls = Object.fromEntries(Array.from(section.querySelectorAll('input')).map(el=>[el.name,el]));
       const toggle = (names, visible, required=false)=>{
         for (const name of names) {
@@ -205,10 +280,11 @@
 
   function collect(form) {
     const take = name => Array.from(form.querySelectorAll(`[data-fiscal-group="${name}"]`),readGroup);
-    return {...take('main')[0],...take('frete')[0],...take('cobranca')[0],
+    const products = take('product');
+    return {...take('main')[0],...take('emitente')[0],...take('destinatario')[0],...take('frete')[0],...take('cobranca')[0],
       enderecoEmitente:take('enderecoEmitente')[0],enderecoDestinatario:take('enderecoDestinatario')[0],
       transportador:take('transportador')[0],volumes:take('volumes')[0],
-      items:take('item'),duplicatas:take('duplicata')};
+      items:take('item').map((taxes,index)=>({...products[index],...taxes})),duplicatas:take('duplicata')};
   }
 
   window.FrigOvinoFiscal = {mount:fiscalFields,collect,fillCatalog,normalizeNcm};
