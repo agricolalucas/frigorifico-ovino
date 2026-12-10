@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frigorífico Ovino | Controle de estoque</title>
 <meta name="description" content="Controle de estoque, lotes e produção de carne ovina.">
+<meta name="frigovino-nfe-homologacao" content="https://3.138.138.169/nfe">
 <style>
 :root{font-family:Inter,system-ui,sans-serif;color:#172723;background:#f4f6f2;--green:#164a3b;--muted:#54645c;--line:#e0e7df;--light:#e6f2e9;--surface:#fff}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #74ad87;outline-offset:2px}button{border:1px solid var(--line);border-radius:9px;background:white;color:inherit;padding:10px 14px;font-weight:650}button:hover{background:#eef5ef}button.primary{background:#164a3b;color:white;border-color:#164a3b}button.primary:hover{background:#216450}.shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}.sidebar{background:#122d26;color:#eff8f3;padding:30px 19px;display:flex;flex-direction:column;gap:38px}.brand{display:flex;align-items:center;gap:12px;padding-left:5px}.brandmark{background:#c8e9ad;color:#15372b;border-radius:12px;width:40px;height:40px;display:grid;place-items:center;font-size:25px}.brand strong,.brand small{display:block}.brand small{color:#b0c8ba;font-size:13px;margin-top:3px}.sidebar nav{display:grid;gap:6px}.sidebar button{display:flex;gap:10px;align-items:center;background:transparent;text-align:left;border:0;color:#ceded5;font-size:15px}.sidebar button[aria-current=true]{color:#f3fff4;background:#285044}.sidebar button:hover{background:#285044}.sidebar .local{margin-top:auto;color:#b0c8ba;font-size:13px;line-height:1.55;padding:0 9px}.main{min-width:0}.top{display:flex;justify-content:space-between;align-items:center;padding:18px clamp(18px,4vw,48px);border-bottom:1px solid var(--line);font-size:14px;background:#fff}.body{padding:33px clamp(18px,4vw,48px) 40px;max-width:1510px;margin:auto}.heading,.panelhead,.actions,.filter{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:clamp(28px,4vw,43px);letter-spacing:-.055em;margin:0 0 8px;line-height:1.08}h2{font-size:20px;letter-spacing:-.025em;margin:0}p{color:var(--muted);margin:0;line-height:1.5}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:25px 0 20px}.card,.panel{border:1px solid var(--line);background:var(--surface);border-radius:15px}.card{padding:17px;min-width:0}.card label{display:block;font-weight:650;font-size:14px;color:var(--muted);margin:11px 0 4px}.card strong{font-size:30px;letter-spacing:-.05em}.card small{display:block;margin-top:6px;color:var(--muted);font-size:13px}.tileicon{display:inline-grid;place-items:center;border-radius:9px;background:var(--light);width:32px;height:32px;color:#18543f;font-weight:bold}.warn .tileicon{background:#fff0d6;color:#84550c}.summary{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin:0 0 20px}.panelhead{padding:18px 19px}.summary .panel{padding:18px 19px}.summary h2{margin-bottom:14px}.alertrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.alertrow:last-child{border:0}.filter{padding:0 19px 15px;justify-content:flex-start}input,select{min-width:0;padding:10px 11px;border:1px solid #ccd8cd;border-radius:8px;background:white;color:inherit}.filter input{width:min(100%,320px)}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:12px 13px;border-top:1px solid var(--line)}th{font-weight:700;color:#40564b;background:#f1f5ef;white-space:nowrap}td:first-child,th:first-child{padding-left:19px}td:last-child,th:last-child{padding-right:19px}td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td small{display:block;color:var(--muted);margin-top:3px}.pill{display:inline-block;border-radius:30px;padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap;background:#e5f2e8;color:#23583e}.pill.soon{background:#fff0d4;color:#794a08}.pill.expired{background:#fae5e0;color:#922f24}.pill.empty{background:#edf0ed;color:#48564f}.emptyrow{color:var(--muted);padding:24px}.footer{padding:12px 19px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}dialog{border:0;border-radius:16px;width:min(630px,calc(100% - 24px));padding:22px;max-height:calc(100vh - 24px);color:inherit;box-shadow:0 15px 70px #102c244d}dialog::backdrop{background:#122d2688}.dialoghead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px}.fields label,.field{display:grid;gap:5px;font-size:14px;font-weight:650}.full{grid-column:1/-1}.formfooter{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:19px}.error{color:#942d24;margin-top:10px;font-weight:600}.cut{display:grid;grid-template-columns:2fr 1fr auto;gap:7px;align-items:end;margin:8px 0}.formnote{font-size:14px;margin:10px 0}.redirect{padding:7px 10px;font-size:13px}#notice{min-height:1.4em;font-size:14px;color:#245f47;margin-top:10px}[hidden]{display:none!important}
@@ -434,6 +435,12 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #ovinoApp #orders .orders-sheet{min-width:1040px}
 .orders-sheet .sheet-owner{max-width:220px;min-width:120px;overflow-wrap:anywhere}
 .orders-sheet .sheet-note-action{color:#174a37;border-color:#b5cfc1}
+
+#saleInvoiceHomologationForm fieldset{margin:10px 0;border:1px solid var(--line);border-radius:7px;padding:8px;min-width:0}
+#saleInvoiceHomologationForm legend{font-weight:700;padding:0 5px}
+#saleInvoiceHomologationForm .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+#saleInvoiceHomologationForm details{margin-top:10px}
+#saleInvoiceReview:not(:empty){display:block;background:#eef5ef;padding:8px;margin-top:8px;border-radius:6px}
 </style>
 </head>
 <body>
@@ -548,6 +555,16 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </tr></thead><tbody id="deliverySales"></tbody></table>
 </div>
 <div class="footer" id="salesCount" aria-live="polite"></div>
+</section>
+<section class="panel salesLedger" id="orderNotesSales" aria-labelledby="orderNotesSalesTitle" hidden>
+<div class="panelhead"><h2 id="orderNotesSalesTitle">Notas de venda dos pedidos</h2></div>
+<p class="order-message" id="orderNotesSalesStatus" role="status"></p>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="orderNotesSalesTitle">
+<table class="salesSheet"><thead><tr>
+<th scope="col">Nota / Pedido</th><th scope="col">Cliente</th>
+<th scope="col" class="num">Total</th><th scope="col">Ações</th>
+</tr></thead><tbody id="orderNotesSalesRows"></tbody></table></div>
+<div class="footer"><button type="button" id="orderNotesSalesMore" hidden>Carregar mais</button></div>
 </section>
 </section>
 <section class="panel" id="expenses" hidden>
@@ -778,12 +795,35 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </dialog>
 <dialog id="saleInvoiceDialog" class="wide" aria-labelledby="saleInvoiceTitle">
 <div class="dialoghead"><h2 id="saleInvoiceTitle">Emitir NF-e</h2><button type="button" id="closeSaleInvoice" aria-label="Fechar emissão de NF-e">✕</button></div>
-<p class="formnote">Use os dados da venda para preencher a NF-e no emissor da empresa. A assinatura e o envio à Sefaz são feitos pelo emissor.</p>
+<p class="formnote">Confira os campos fiscais, revise os totais e transmita a NF-e pelo FrigOvino.</p>
 <div id="saleInvoiceContent"></div>
+<section id="saleInvoiceHomologation" class="saleDetailSection" hidden>
+<h3>SEFAZ-MT · Homologação</h3>
+<p class="formnote">As notas emitidas neste ambiente são testes sem valor fiscal.</p>
+<form id="saleInvoiceHomologationForm" hidden>
+<div data-fiscal-editor></div>
+<div class="formfooter">
+<button type="button" id="reviewSaleInvoice">Validar campos e totais</button>
+<button type="submit" id="transmitSaleInvoice" class="primary" disabled>Transmitir NF-e de teste</button>
+</div>
+<output id="saleInvoiceReview" aria-live="polite"></output>
+<details>
+<summary>Importar XML já preparado</summary>
+<label class="field">XML sem assinatura <input id="saleInvoiceDraftFile" type="file" accept=".xml,application/xml,text/xml"></label>
+<button type="button" id="sendSaleInvoiceXml">Transmitir XML de teste</button>
+</details>
+</form>
+<div class="invoiceActions">
+<button type="button" id="consultSaleInvoice" hidden>Consultar SEFAZ-MT</button>
+<button type="button" id="downloadSaleInvoiceXml" hidden>Baixar XML autorizado</button>
+<button type="button" id="showSaleInvoiceDanfe" hidden>Visualizar e imprimir DANFE</button>
+<a id="downloadSaleInvoiceDanfe" hidden>Baixar DANFE PDF</a>
+</div>
+<iframe id="saleInvoiceDanfe" title="DANFE de homologação em PDF" hidden style="width:100%;height:65vh;border:1px solid #ccd8cf"></iframe>
+<p id="saleInvoiceHomologationStatus" role="status"></p>
+</section>
 <div class="invoiceActions">
 <button type="button" id="copySaleInvoice">Copiar dados da venda</button>
-<a href="https://www5.sefaz.mt.gov.br/web/sefaz/servicos?c=16773297&amp;e=74922905" target="_blank" rel="noopener noreferrer">Portal oficial da Sefaz-MT ↗</a>
-<a href="https://emissornfe.sebrae.com.br/" target="_blank" rel="noopener noreferrer">Abrir emissor do Sebrae ↗</a>
 </div>
 <p id="saleInvoiceCopyStatus" role="status"></p>
 <textarea id="saleInvoiceText" aria-label="Dados da venda para copiar" readonly hidden></textarea>
@@ -799,6 +839,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="receiptError" class="error" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelReceipt">Cancelar</button><button type="submit" class="primary">Salvar recebimento</button></div>
 </form></dialog>
+<script src="emissao.js"></script>
 <script>
 'use strict';
 (() => {
@@ -852,6 +893,8 @@ async function getCompany(cnpj) {
     phone:data.ddd_telefone_1,email:data.email};
   return {...item,address:addressLine(item)};
 }
+let openOrderNotesSalesView;
+
 function startOvino() {
 const $ = id => document.getElementById(id);
 const formatKg = grams => (grams / 1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3}) + ' kg';
@@ -3104,8 +3147,11 @@ function openSaleDetail(saleId) {
   $('saleDetailDialog').showModal();
 }
 function openSaleInvoice(saleId) {
+  if (activeSession?.role!=='admin') return;
   const sale = (state.sales || []).find(item=>item.id===saleId);
-  if (!sale) return;
+  if (sale) showSaleInvoice(sale);
+}
+function showSaleInvoice(sale) {
   const contact = saleContacts().find(item=>item.id===sale.customerId);
   const doc = sale.customerDocument ?? contact?.doc;
   const facts = [
@@ -3114,7 +3160,7 @@ function openSaleInvoice(saleId) {
     ['Pagamento',[sale.payment,saleTerm(sale)].filter(Boolean).join(' · ') || '—'],
     ['Total da venda',formatMoney(sale.total)]
   ];
-  $('saleInvoiceTitle').textContent = 'Emitir NF-e · '+sale.id;
+  $('saleInvoiceTitle').textContent = 'Emitir NF-e · '+(sale.reference || sale.id);
   $('saleInvoiceContent').innerHTML = '<dl class="saleDetailFacts">'+facts.map(([label,value])=>
     '<div><dt>'+label+'</dt><dd>'+escapeHtml(value)+'</dd></div>').join('')+'</dl>'+
     '<section class="saleDetailSection"><h3>Produtos da venda</h3>'+saleProductsTable(sale)+'</section>';
@@ -3124,8 +3170,175 @@ function openSaleInvoice(saleId) {
     ...sale.items.map(item=>[item.product,formatKg(item.weight),formatMoney(item.price)+'/kg',formatMoney(item.total)].join(' | '))
   ].join('\n');
   $('saleInvoiceCopyStatus').textContent = '';
+  openSaleInvoiceHomologation(sale,doc,contact);
   $('saleInvoiceDialog').showModal();
 }
+const saleInvoiceEndpoint = document.querySelector('meta[name="frigovino-nfe-homologacao"]').content;
+let selectedFiscalSale;
+
+let danfeUrl;
+function openSaleInvoiceHomologation(sale,documentNumber,contact) {
+  selectedFiscalSale = {saleId:sale.id,sale:{
+    destination:normalizeDocument(documentNumber || ''),
+    total:sale.total,
+    items:sale.items.map(({product,weight,price,total})=>({product,weight,price,total}))
+  }};
+  const section = $('saleInvoiceHomologation');
+  const form = $('saleInvoiceHomologationForm');
+  section.hidden = !saleInvoiceEndpoint;
+  form.reset();
+  $('saleInvoiceReview').textContent = '';
+  $('transmitSaleInvoice').disabled = true;
+  clearSaleInvoiceDanfe();
+  if (window.FrigOvinoFiscal && saleInvoiceEndpoint) {
+    window.FrigOvinoFiscal.mount({...sale,fiscalCustomer:sale.fiscalCustomer || contact},form);
+    showFiscalSaleResult({state:'new'});
+    void fiscalSaleRequest('/status');
+  } else {
+    form.hidden = true;
+    $('saleInvoiceHomologationStatus').textContent = 'O emissor interno está indisponível.';
+  }
+}
+
+function clearSaleInvoiceDanfe() {
+  if (danfeUrl) URL.revokeObjectURL(danfeUrl);
+  danfeUrl = undefined;
+  $('saleInvoiceDanfe').removeAttribute('src');
+  $('saleInvoiceDanfe').hidden = true;
+  $('downloadSaleInvoiceDanfe').removeAttribute('href');
+  $('downloadSaleInvoiceDanfe').hidden = true;
+}
+$('saleInvoiceDialog').addEventListener('close',()=>{
+  selectedFiscalSale = undefined;
+  clearSaleInvoiceDanfe();
+});
+
+function showFiscalSaleResult(result) {
+  $('saleInvoiceHomologationForm').hidden = result?.state!=='new';
+  $('consultSaleInvoice').hidden = result?.state!=='pending';
+  $('downloadSaleInvoiceXml').hidden = result?.state!=='authorized';
+  $('showSaleInvoiceDanfe').hidden = result?.state!=='authorized';
+  const status = {
+    new:'Preencha e valide os dados fiscais desta venda.',
+    pending:'Resultado da transmissão pendente. Consulte a SEFAZ antes de tentar outra emissão.',
+    authorized:'NF-e autorizada em homologação.',
+    rejected:'NF-e de teste rejeitada pela SEFAZ.'
+  };
+  $('saleInvoiceHomologationStatus').textContent = [
+    status[result?.state], result?.access_key && 'Chave '+result.access_key,
+    result?.protocol && 'Protocolo '+result.protocol, result?.code && result.reason && result.code+' · '+result.reason
+  ].filter(Boolean).join(' ');
+}
+
+async function fiscalSaleRequest(path,{file,fiscal}={}) {
+  const selection = selectedFiscalSale;
+  if (!selection || selection.busy || !saleInvoiceEndpoint || activeSession?.role!=='admin') return;
+  const buttons = [...$('saleInvoiceHomologation').querySelectorAll('button')];
+  const status = $('saleInvoiceHomologationStatus');
+  const disabled = buttons.map(button=>button.disabled);
+  selection.busy = true;
+  buttons.forEach(button=>{button.disabled = true;});
+  status.textContent = 'Processando…';
+  try {
+    if (file?.size>500000) throw new Error('Selecione um XML de até 500 KB.');
+    const body = {saleId:selection.saleId};
+    if (file || fiscal) body.sale = selection.sale;
+    if (file) body.xml = await file.text();
+    if (fiscal) body.fiscal = fiscal;
+    const endpoint = new URL(saleInvoiceEndpoint);
+    if (endpoint.protocol!=='https:' || endpoint.username || endpoint.password) {
+      throw new Error('Endereço do servidor de homologação inválido.');
+    }
+    const response = await fetch(endpoint.href.replace(/\/$/,'')+path,{
+      method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000),
+      headers:{Authorization:'Bearer '+activeSession.token,'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    });
+    if (selectedFiscalSale!==selection) return;
+    if (path==='/danfe' && response.ok) {
+      const blob = await response.blob();
+      if (selectedFiscalSale!==selection) return;
+      if (blob.type!=='application/pdf') throw new Error('O emissor não retornou um PDF.');
+      clearSaleInvoiceDanfe();
+      danfeUrl = URL.createObjectURL(blob);
+      $('saleInvoiceDanfe').src = danfeUrl;
+      $('saleInvoiceDanfe').hidden = false;
+      $('downloadSaleInvoiceDanfe').href = danfeUrl;
+      $('downloadSaleInvoiceDanfe').download = 'DANFE-'+selection.saleId+'-homologacao.pdf';
+      $('downloadSaleInvoiceDanfe').hidden = false;
+      status.textContent = 'DANFE disponível para impressão.';
+      return;
+    }
+    if (path==='/xml' && response.ok) {
+      const blob = await response.blob();
+      if (selectedFiscalSale!==selection) return;
+      saveOrderFile(blob,'NF-e-'+selection.saleId+'-homologacao.xml','application/xml');
+      status.textContent = 'XML de homologação baixado.';
+      return;
+    }
+    const result = await response.json();
+    if (selectedFiscalSale!==selection) return;
+    if (!response.ok) {
+      status.textContent = result.error || 'A solicitação falhou.';
+      return;
+    }
+    if (path==='/prever') {
+      const labels = {vProd:'Produtos',vICMS:'ICMS',vST:'ICMS ST',vIPI:'IPI',vPIS:'PIS',
+        vCOFINS:'COFINS',vFrete:'Frete',vDesc:'Desconto',vNF:'Total da NF-e'};
+      $('saleInvoiceReview').textContent = Object.entries(labels).map(([key,label])=>
+        label+': '+formatMoney(Math.round(Number(result[key])*100))).join(' · ');
+      selection.reviewed = JSON.stringify(fiscal);
+      status.textContent = 'XML validado. Confira os totais antes de transmitir.';
+      return;
+    }
+    showFiscalSaleResult(result);
+  } catch (error) {
+    if (selectedFiscalSale!==selection) return;
+    if (path==='/emitir') {
+      $('saleInvoiceHomologationForm').hidden = true;
+      $('consultSaleInvoice').hidden = false;
+    }
+    status.textContent = error.message || 'Volte à venda para verificar a situação da NF-e.';
+  } finally {
+    selection.busy = false;
+    if (selectedFiscalSale===selection) {
+      buttons.forEach((button,index)=>{button.disabled = disabled[index];});
+      $('transmitSaleInvoice').disabled = !selection.reviewed;
+    }
+  }
+}
+
+const fiscalForm = $('saleInvoiceHomologationForm');
+fiscalForm.addEventListener('input',()=>{
+  if (selectedFiscalSale) selectedFiscalSale.reviewed = undefined;
+  $('transmitSaleInvoice').disabled = true;
+  $('saleInvoiceReview').textContent = '';
+});
+$('reviewSaleInvoice').addEventListener('click',()=>{
+  if (!fiscalForm.reportValidity()) return;
+  selectedFiscalSale.reviewed = undefined;
+  $('transmitSaleInvoice').disabled = true;
+  $('saleInvoiceReview').textContent = '';
+  void fiscalSaleRequest('/prever',{fiscal:window.FrigOvinoFiscal.collect(fiscalForm)});
+});
+fiscalForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const fiscal = window.FrigOvinoFiscal.collect(fiscalForm);
+  if (selectedFiscalSale?.reviewed!==JSON.stringify(fiscal)) {
+    $('saleInvoiceHomologationStatus').textContent = 'Valide os campos e confira os totais antes de transmitir.';
+    return;
+  }
+  void fiscalSaleRequest('/emitir',{fiscal});
+});
+$('sendSaleInvoiceXml').addEventListener('click',()=>{
+  const [file] = $('saleInvoiceDraftFile').files;
+  if (file) void fiscalSaleRequest('/emitir',{file});
+  else $('saleInvoiceHomologationStatus').textContent = 'Selecione o arquivo XML antes de transmitir.';
+});
+$('showSaleInvoiceDanfe').addEventListener('click',()=>void fiscalSaleRequest('/danfe'));
+$('consultSaleInvoice').addEventListener('click',()=>void fiscalSaleRequest('/consultar'));
+$('downloadSaleInvoiceXml').addEventListener('click',()=>void fiscalSaleRequest('/xml'));
+
 async function copySaleInvoice() {
   const area = $('saleInvoiceText');
   const status = $('saleInvoiceCopyStatus');
@@ -3550,7 +3763,10 @@ function showView(view) {
     representatives:'Cadastre acessos para os representantes comerciais.',
     expenses:'Registre notas de despesas e consulte os valores por período.'
   }[view];
-  if (view==='sales') renderStockSales();
+  if (view==='sales') {
+    renderStockSales();
+    void loadOrderNotesForSales();
+  }
   if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
   if (view==='products') void refreshProductCatalog().catch(()=>{});
   if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
@@ -3838,6 +4054,109 @@ refreshAdminBuyers = function refreshBuyers() {
 function showBuyerSyncError() {
   if (activeSession?.role==='admin') $('notice').textContent = 'Não foi possível sincronizar os cadastros de clientes. Tente novamente.';
 }
+
+let salesOrderNotes = [];
+let salesOrderNotesRequest = 0;
+const salesOrderIssueDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Cuiaba'});
+
+async function loadOrderNotesForSales(append=false) {
+  const panel = $('orderNotesSales');
+  const session = activeSession;
+  panel.hidden = !saleInvoiceEndpoint || session?.role!=='admin';
+  if (panel.hidden) return;
+  const request = ++salesOrderNotesRequest;
+  const status = $('orderNotesSalesStatus');
+  const more = $('orderNotesSalesMore');
+  const rows = $('orderNotesSalesRows');
+  if (!append) {
+    salesOrderNotes = [];
+    rows.replaceChildren();
+    more.hidden = true;
+  }
+  status.textContent = 'Carregando notas dos pedidos…';
+  more.disabled = true;
+  try {
+    const query = {issued_at:'not.is.null',order:'number.desc',limit:orderPageSize+1};
+    if (append && salesOrderNotes.length) query.number = 'lt.'+salesOrderNotes.at(-1).number;
+    const page = await orderRequest(query);
+    if (request!==salesOrderNotesRequest || activeSession!==session) return;
+    salesOrderNotes = [...salesOrderNotes,...page.slice(0,orderPageSize)];
+    rows.innerHTML = salesOrderNotes.map(order=>{
+      const note = order.note_snapshot || order;
+      const id = orderEsc(order.id);
+      const issue = canInvoiceOrderNote(note) ?
+        '<button type="button" class="issueInvoice" data-invoice-order-note="'+id+'">Emitir NF-e</button>' :
+        '<small>NF-e de teste disponível para itens em kg</small>';
+      return '<tr><td><strong>'+orderEsc(orderNumber(order,'NV'))+'</strong><small>'+
+        orderEsc(orderNumber(order))+'</small></td><td>'+orderEsc(note.buyer)+'</td><td class="num">'+
+        orderMoney.format(note.total)+'</td><td><div class="salesRowActions">'+
+        '<button type="button" data-view-order-note="'+id+'">Ver nota de venda</button>'+issue+'</div></td></tr>';
+    }).join('');
+    more.hidden = page.length<=orderPageSize;
+    status.textContent = salesOrderNotes.length ? '' : 'Nenhuma nota de venda gerada a partir de pedidos.';
+  } catch (error) {
+    if (request===salesOrderNotesRequest && activeSession===session) status.textContent = error.message;
+  } finally {
+    if (request===salesOrderNotesRequest) more.disabled = false;
+  }
+}
+
+function canInvoiceOrderNote(note) {
+  return Array.isArray(note.items) && note.items.length>0 &&
+    note.items.every(item=>String(item.unit).trim().toLowerCase()==='kg');
+}
+
+function orderNoteSale(order,documentNumber,customer) {
+  const note = order.note_snapshot || order;
+  if (!canInvoiceOrderNote(note)) throw new Error('A NF-e de homologação aceita pedidos com todos os itens em kg.');
+  const items = note.items.map(item=>({
+    product:item.product,code:item.code,ncm:item.ncm,weight:Math.round(Number(item.qty)*1000),
+    price:Math.round(Number(item.price)*100),total:orderLineCents(Number(item.qty),Number(item.price))
+  }));
+  const total = Math.round(Number(note.total)*100);
+  if (items.some(item=>![item.weight,item.price,item.total].every(Number.isSafeInteger) ||
+      item.weight<=0 || item.price<=0 || item.total<=0) ||
+      !Number.isSafeInteger(total) || total!==items.reduce((sum,item)=>sum+item.total,0)) {
+    throw new Error('Confira os pesos, preços e o total da nota de venda.');
+  }
+  const customerDocument = normalizeDocument(documentNumber || '');
+  if (![11,14].includes(customerDocument.length)) throw new Error('O pedido precisa de CPF ou CNPJ do cliente para a NF-e.');
+  const date = new Date(note.issued_at || order.issued_at);
+  return {
+    id:'PED-'+order.id,reference:orderNumber(order,'NV'),
+    date:date.toISOString(),issued:salesOrderIssueDate.format(date),customer:note.buyer,
+    customerDocument,payment:note.payment,total,items,fiscalCustomer:customer,fiscalInstallments:note.payment_schedule
+  };
+}
+
+$('orderNotesSalesMore').addEventListener('click',()=>void loadOrderNotesForSales(true));
+$('orderNotesSalesRows').addEventListener('click',async event=>{
+  const button = event.target.closest('[data-view-order-note],[data-invoice-order-note]');
+  const session = activeSession;
+  if (!button || session?.role!=='admin') return;
+  const order = salesOrderNotes.find(item=>item.id===(button.dataset.viewOrderNote || button.dataset.invoiceOrderNote));
+  if (!order) return;
+  if (button.dataset.viewOrderNote) {
+    showOrderDetail(order,'note');
+    return;
+  }
+  const note = order.note_snapshot || order;
+  button.disabled = true;
+  const status = $('orderNotesSalesStatus');
+  status.textContent = '';
+  try {
+    const customer = note.buyer_snapshot || order.buyer_snapshot || await customerForOrderPdf(order);
+    const documentNumber = customer?.document || note.document || order.document;
+    if (activeSession!==session || !button.isConnected || $('sales').hidden) return;
+    showSaleInvoice(orderNoteSale(order,documentNumber,customer));
+  } catch (error) {
+    if (activeSession===session && button.isConnected) status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+openOrderNotesSalesView = saleInvoiceEndpoint ? () => showView('sales') : undefined;
 
 void refreshAdminBuyers().catch(showBuyerSyncError);
 function openAdminSectionFromLink() {
@@ -4246,7 +4565,14 @@ orderElement('issueSalesNote').addEventListener('click',async event=>{
     let [order] = await orderRequest({id:'eq.'+id,issued_at:'is.null',revision:'eq.'+selectedOrder.revision},{method:'PATCH',body:{issued_at:new Date().toISOString()}});
     if (!order) [order] = await orderRequest({id:'eq.'+id});
     if (!order?.issued_at) throw new Error('O pedido foi alterado. Reabra-o para conferir os dados antes de gerar a nota.');
-    if (detailDialog.open && selectedOrder.id===id) showOrderDetail(order,'note');
+    if (detailDialog.open && selectedOrder?.id===id) {
+      if (openOrderNotesSalesView) {
+        detailDialog.close();
+        openOrderNotesSalesView();
+      } else {
+        showOrderDetail(order,'note');
+      }
+    }
     void loadOrders();
   } catch (error) {
     if (detailDialog.open && selectedOrder.id===id) orderElement('orderDetailError').textContent = error.message;
@@ -4254,6 +4580,7 @@ orderElement('issueSalesNote').addEventListener('click',async event=>{
     button.disabled = false;
   }
 });
+
 
 function formatCustomerDocument(document) {
   return String(document || '')
