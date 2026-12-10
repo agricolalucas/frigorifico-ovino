@@ -5,6 +5,31 @@
     if (content !== undefined) el.textContent = content;
     return el;
   };
+  function normalizeNcm(value) {
+    const digits = String(value ?? '').trim().replaceAll('.','');
+    return /^[0-9]{8}$/.test(digits) ? digits : '';
+  }
+  const catalogName = value => String(value ?? '').trim().replace(/\s+/g,' ')
+    .normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
+
+  function fillCatalog(form, items, products) {
+    const sections = form.querySelectorAll('[data-fiscal-group="item"]');
+    items.forEach((item,index)=>{
+      const candidates = item.product_id ? products.filter(product=>String(product.id)===String(item.product_id))
+        : item.code ? products.filter(product=>String(product.code)===String(item.code))
+        : products.filter(product=>catalogName(product.name)===catalogName(item.product) && catalogName(product.unit)==='kg');
+      if (candidates.length!==1) return;
+      const product = candidates[0];
+      const fields = {codigo:product.code,ncm:normalizeNcm(product.ncm)};
+      for (const [name,value] of Object.entries(fields)) {
+        const input = sections[index].querySelector('[name="'+name+'"]');
+        if (!value || input.value || input.dataset.edited) continue;
+        input.value = value;
+        if (name==='ncm') input.parentElement.append(Object.assign(make('small','Do cadastro do produto'),{className:'fiscalCatalogNote'}));
+      }
+    });
+  }
+
   const field = (name, label, opts = {}) => ({name, label, ...opts});
   const decimal = (name, label) => field(name, label, {decimal:true});
   const address = [
@@ -22,6 +47,12 @@
     const layout = make('div');
     layout.className = 'fields';
     for (const def of fields) {
+      if (def.heading) {
+        const label = make('h4',def.heading);
+        label.className = 'fiscalItemHeading';
+        layout.append(label);
+        continue;
+      }
       const wrap = make('label',def.label);
       wrap.className = 'field';
       const input = make(def.options ? 'select' : 'input');
@@ -41,6 +72,11 @@
       }
       input.value = values[def.name] ?? '';
       wrap.append(input);
+      if (input.name==='ncm' && input.value) wrap.append(Object.assign(make('small','Do cadastro do produto'),{className:'fiscalCatalogNote'}));
+      if (input.name==='ncm' || input.name==='codigo') input.addEventListener('input',()=>{
+        input.dataset.edited = 'true';
+        wrap.querySelector('.fiscalCatalogNote')?.remove();
+      });
       layout.append(wrap);
     }
     section.append(layout);
@@ -88,6 +124,7 @@
         field('cest','CEST (quando aplicável)',{pattern:'[0-9]{7}'}),
         field('gtin','GTIN ou SEM GTIN',{required:true}),
         field('cfop','CFOP',{required:true,pattern:'5[0-9]{3}'}),
+        {heading:'ICMS e substituição tributária'},
         field('cst','Origem + CST ou CSOSN',{required:true,pattern:'[0-8][0-9]{2,3}'}),
         field('modalidadeBC','Modalidade da BC ICMS (0–3)',{pattern:'[0-3]'}),
         decimal('baseICMS','Base ICMS'),decimal('reducaoICMS','Redução BC ICMS (%)'),decimal('aliquotaICMS','ICMS (%)'),
@@ -95,14 +132,18 @@
         decimal('mvaST','MVA ST (%)'),decimal('reducaoST','Redução BC ST (%)'),decimal('baseST','Base ICMS ST'),
         decimal('aliquotaST','ICMS ST (%)'),decimal('valorST','ICMS ST a recolher'),
         decimal('baseSTRetida','Base ST retida'),decimal('aliquotaSTRetida','ST retida (%)'),decimal('icmsSubstituto','ICMS do substituto'),decimal('icmsSTRetido','ICMS ST retido'),
+        {heading:'IPI, PIS e COFINS'},
         field('cstIPI','CST do IPI (se aplicável)'),field('enquadramentoIPI','Enquadramento do IPI'),
         decimal('baseIPI','Base IPI'),decimal('aliquotaIPI','IPI (%)'),
         field('cstPIS','CST do PIS',{required:true}),decimal('basePIS','Base PIS'),decimal('aliquotaPIS','PIS (%)'),
         field('cstCOFINS','CST da COFINS',{required:true}),decimal('baseCOFINS','Base COFINS'),decimal('aliquotaCOFINS','COFINS (%)'),
+        {heading:'Valores adicionais do item'},
         decimal('frete','Frete'),decimal('seguro','Seguro'),decimal('desconto','Desconto'),decimal('outrasDespesas','Outras despesas')
-      ],{codigo:item.code||'',ncm:item.ncm||''});
+      ],{codigo:item.code||'',ncm:normalizeNcm(item.ncm)});
       const amounts = make('p',`${(item.weight/1000).toLocaleString('pt-BR')} kg · Subtotal ${(item.total/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}`);
+      amounts.className = 'fiscalItemAmounts';
       section.insertBefore(amounts,section.children[1]);
+      editor.insertBefore(section,editor.querySelector('[data-fiscal-group="enderecoEmitente"]'));
       const controls = Object.fromEntries(Array.from(section.querySelectorAll('input')).map(el=>[el.name,el]));
       const toggle = (names, visible, required=false)=>{
         for (const name of names) {
@@ -170,5 +211,5 @@
       items:take('item'),duplicatas:take('duplicata')};
   }
 
-  window.FrigOvinoFiscal = {mount:fiscalFields,collect};
+  window.FrigOvinoFiscal = {mount:fiscalFields,collect,fillCatalog,normalizeNcm};
 })();
