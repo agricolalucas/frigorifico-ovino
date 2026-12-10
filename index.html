@@ -4915,11 +4915,18 @@ function orderPdfBytes(order,isNote,customer) {
     ...paymentDatesText(order.payment_schedule)
   ];
   factsSection('Entrega e pagamento',orderFacts);
-  const showWeight = order.items.some(item=>hasPackageWeight(item.unit));
-  const columns = [
+  const hasBoxes = order.items.some(item=>item.unit==='cx');
+  const hasUnits = order.items.some(item=>item.unit==='un');
+  const showWeight = hasBoxes || hasUnits;
+  const columns = showWeight ? [
+    {label:'Código',x:left+8},{label:'Produto / descrição',x:left+57},
+    {label:'Un.',x:left+217},{label:'Qtd.',x:left+243,end:left+276},
+    {label:hasBoxes && hasUnits?'kg/cx ou un.':hasBoxes?'kg/caixa':'kg/unidade',x:left+281,end:left+339},
+    {label:'Total (kg)',x:left+344,end:left+394},
+    {label:'Preço unit.',x:left+400,end:left+455},{label:'Subtotal',x:left+460,end:right-8}
+  ] : [
     {label:'Código',x:left+8},{label:'Produto / descrição',x:left+68},
-    {label:'Un.',x:left+(showWeight?241:285)},{label:'Qtd.',x:left+(showWeight?266:333),end:left+(showWeight?300:363)},
-    ...(showWeight?[{label:'Qtd. (kg)',x:left+304,end:left+363}]:[]),
+    {label:'Un.',x:left+285},{label:'Qtd.',x:left+333,end:left+363},
     {label:'Preço unitário',x:left+369,end:left+438},{label:'Subtotal',x:left+446,end:right-8}
   ];
   function tableHeader() {
@@ -4931,14 +4938,21 @@ function orderPdfBytes(order,isNote,customer) {
   }
   tableHeader();
   for (const [index,item] of order.items.entries()) {
-    const lines = orderPdfWrap(item.product,showWeight?164:208,9);
+    const lines = orderPdfWrap(item.product,showWeight?152:208,9);
     const height = Math.max(25,lines.length*12+12);
     if (y-height<bottom) {
       addPage();
       tableHeader();
     }
     if (index%2===1) rect(left,y,width,height,'shade');
-    const values = [item.code || '—',lines[0],item.unit,orderQty.format(item.qty),...(showWeight?[orderWeightLabel(item)]:[]),orderMoney.format(item.price),orderMoney.format(orderLineCents(item.qty,item.price)/100)];
+    const each = hasPackageWeight(item.unit) ? packageWeight(item) : 0;
+    const unitWeightLabel = each ? orderQty.format(each) : '—';
+    const totalWeightLabel = item.unit==='kg' ? orderQty.format(item.qty) : orderWeightLabel(item);
+    const values = [
+      item.code || '—',lines[0],item.unit,orderQty.format(item.qty),
+      ...(showWeight?[unitWeightLabel,totalWeightLabel]:[]),
+      orderMoney.format(item.price),orderMoney.format(orderLineCents(item.qty,item.price)/100)
+    ];
     values.forEach((value,i)=>{
       const col = columns[i];
       text(value,col.end || col.x,y-16,{align:col.end?'right':'left',max:col.end?col.end-col.x:undefined});
