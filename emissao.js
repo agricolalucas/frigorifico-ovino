@@ -12,12 +12,22 @@
   const catalogName = value => String(value ?? '').trim().replace(/\s+/g,' ')
     .normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
 
+  function matchingCatalogProducts(item, products) {
+    if (item.product_id) return products.filter(product=>String(product.id)===String(item.product_id));
+    if (item.code) return products.filter(product=>String(product.code)===String(item.code));
+
+    const name = catalogName(item.product);
+    const exact = products.filter(product=>catalogName(product.name)===name);
+    if (exact.length || name!=='carcaca ovina' || !Array.isArray(item.lots)) return exact;
+
+    // Slaughter creates whole-carcass stock lots with a different display name from the sales catalog.
+    return products.filter(product=>catalogName(product.name)==='carcaca inteira');
+  }
+
   function fillCatalog(form, items, products) {
     const sections = form.querySelectorAll('[data-fiscal-group="product"]');
     items.forEach((item,index)=>{
-      const candidates = item.product_id ? products.filter(product=>String(product.id)===String(item.product_id))
-        : item.code ? products.filter(product=>String(product.code)===String(item.code))
-        : products.filter(product=>catalogName(product.name)===catalogName(item.product) && catalogName(product.unit)==='kg');
+      const candidates = matchingCatalogProducts(item,products);
       if (candidates.length!==1) return;
       const product = candidates[0];
       const fields = {codigo:product.code,ncm:normalizeNcm(product.ncm)};
