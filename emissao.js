@@ -46,15 +46,18 @@
     section.append(make('legend',title));
     const layout = make('div');
     layout.className = 'fields';
+    let cells = layout;
     for (const def of fields) {
       if (def.heading) {
-        const label = make('h4',def.heading);
-        label.className = 'fiscalItemHeading';
-        layout.append(label);
+        const tax = Object.assign(make('section'),{className:'fiscalTaxSection'});
+        const label = Object.assign(make('h4',def.heading),{className:'fiscalItemHeading'});
+        cells = Object.assign(make('div'),{className:'fiscalTaxFields'});
+        tax.append(label,cells);
+        layout.append(tax);
         continue;
       }
-      const wrap = make('label',def.label);
-      wrap.className = 'field';
+      const wrap = Object.assign(make('label'),{className:'field'});
+      wrap.append(Object.assign(make('span',def.label),{className:'fiscalFieldLabel'}));
       const input = make(def.options ? 'select' : 'input');
       input.name = def.name;
       input.required = Boolean(def.required);
@@ -72,7 +75,7 @@
       }
       input.value = values[def.name] ?? '';
       wrap.append(input);
-      layout.append(wrap);
+      cells.append(wrap);
     }
     section.append(layout);
     parent.append(section);
@@ -84,10 +87,13 @@
       .filter(el=>!el.disabled).map(el=>[el.name,el.value.trim()]));
   }
 
-  function party(parent,title) {
+  function party(parent,title,identity) {
     const card = Object.assign(make('section'),{className:'fiscalParty'});
     const fields = Object.assign(make('div'),{className:'fiscalPartyFields'});
-    card.append(make('h4',title),fields);
+    const heading = make('h4');
+    heading.append(make('span',title));
+    if (identity) heading.append(identity);
+    card.append(heading,fields);
     parent.append(card);
     return fields;
   }
@@ -172,10 +178,9 @@
       municipio:'LUCAS DO RIO VERDE',codigoMunicipio:'5105259',cep:'78467899'
     });
 
-    const buyer = party(parties,'Comprador · Destinatário');
-    const buyerIdentity = Object.assign(make('p'),{className:'fiscalPartyBuyer'});
+    const buyerIdentity = Object.assign(make('span'),{className:'fiscalPartyBuyer'});
     buyerIdentity.append(make('strong',sale.customer),make('span',sale.customerDocument||''));
-    buyer.append(buyerIdentity);
+    const buyer = party(parties,'Comprador · Destinatário',buyerIdentity);
     group(buyer,'destinatario','Dados fiscais',[
       choices('indicadorIE','Contribuinte do ICMS',[['1','1 · Contribuinte'],['2','2 · Isento'],['9','9 · Não contribuinte']]),
       field('ieDestinatario','Inscrição estadual'),
@@ -203,8 +208,8 @@
         field('cest','CEST (quando aplicável)',{pattern:'[0-9]{7}'}),
         field('gtin','GTIN ou SEM GTIN',{required:true}),
         field('cfop','CFOP',{required:true,pattern:'5[0-9]{3}'}),
-        {heading:'ICMS e substituição tributária'},
         field('cst','Origem + CST ou CSOSN',{required:true,pattern:'[0-8][0-9]{2,3}'}),
+        {heading:'ICMS e substituição tributária'},
         field('modalidadeBC','Modalidade da BC ICMS (0–3)',{pattern:'[0-3]'}),
         decimal('baseICMS','Base ICMS'),decimal('reducaoICMS','Redução BC ICMS (%)'),decimal('aliquotaICMS','ICMS (%)'),
         field('modalidadeST','Modalidade da BC ST (0–6)',{pattern:'[0-6]'}),
