@@ -5008,7 +5008,7 @@ function priceListPdfBytes(products,tableName,now=new Date()) {
     lines.forEach((line,i)=>text(line,nameX,y-17-i*12,11,{font:'serif'}));
     notes.forEach((note,i)=>text(note,nameX,y-17-12*lines.length-i*10,8));
     text(product.unit,382,y-17,10,{align:'center'});
-    text(product.unit_price==null?'Sob consulta':orderMoney.format(product.unit_price),542,y-17,11,{font:'bold',color:'burgundy',align:'right'});
+    text(product.unit_price==null?'Sob consulta':orderMoney.format(product.unit_price)+' / '+(product.unit==='un'?'un':'kg'),542,y-17,11,{font:'bold',color:'burgundy',align:'right'});
     y -= height;
     rect(42,y,511,0.7,'line');
   });
@@ -5665,7 +5665,7 @@ function renderProductCatalog() {
   if (!productListRows.isConnected) return;
   const table = selectedPriceTable;
   const percent = selectedTablePercent(table);
-  orderElement('catalogProductPriceHeading').textContent = 'Preço unit. (R$) · '+priceTableName(table);
+  orderElement('catalogProductPriceHeading').textContent = 'Preço (R$) · '+priceTableName(table);
   const products = findCatalogProducts(productListSearch.value);
   const editable = activeSession?.role==='admin';
   productListRows.innerHTML = products.map(product=>{
@@ -5673,7 +5673,7 @@ function renderProductCatalog() {
     const specific = product[productSpecificPriceColumns[table]]!=null;
     return '<tr><td><strong>'+orderEsc(product.code)+
     '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.ncm || '—')+'</td><td>'+orderEsc(product.unit+(product.unit==='cx' && boxWeight(product)?' · '+orderQty.format(boxWeight(product))+' kg/cx':''))+'</td>'+
-    '<td class="num">'+(price==null?'—':orderMoney.format(price))+(specific?'<br><small class="muted">Preço específico</small>':'')+'</td>'+
+    '<td class="num">'+(price==null?'—':orderMoney.format(price)+' / '+(product.unit==='un'?'un':'kg'))+(specific?'<br><small class="muted">Preço específico</small>':'')+'</td>'+
     (editable?'<td><button type="button" class="redirect" data-catalog-edit="'+orderEsc(product.id)+'">Editar</button></td>':'')+
     '</tr>';
   }).join('') || '<tr><td colspan="'+(editable?6:5)+'" class="emptyrow">Nenhum produto encontrado.</td></tr>';
@@ -5709,6 +5709,12 @@ function chooseCatalogProduct(row,product) {
   row.querySelector('[name=product]').value = product.name;
   row.querySelector('[name=code]').value = product.code;
   row.querySelector('[name=unit]').value = product.unit;
+  if (product.unit==='cx') {
+    const kgPrice = catalogUnitPrice(product,1);
+    const each = boxWeight(product);
+    const price = row.querySelector('[name=price]');
+    price.value = kgPrice!=null && each ? (orderLineCents(each,kgPrice)/100).toFixed(2) : '';
+  }
   productLookup.get(row).close();
   updateOrderTotal();
 }
@@ -5809,7 +5815,7 @@ function renderProductPriceMode() {
   const automatic = !isBase && fields.priceMode.value==='calculated';
   const calculated = isBase?null:tablePrice(productBeingEdited.unit_price,selectedTablePercent(table));
   orderElement('productPriceModeField').hidden = isBase;
-  orderElement('productUnitPriceLabel').textContent = 'Preço unit. (R$) · '+priceTableName(table);
+  orderElement('productUnitPriceLabel').textContent = (fields.unit.value==='un'?'Preço por unidade (R$)':'Preço por kg (R$)')+' · '+priceTableName(table);
   orderElement('productPriceHelp').textContent = isBase?'Preço base para o cálculo das demais tabelas.':
     calculated==null?'Preço pelo percentual da tabela indisponível.':'Preço pelo percentual da tabela: '+orderMoney.format(calculated)+'.';
   fields.unitPrice.readOnly = automatic;
@@ -5826,7 +5832,10 @@ function renderBoxWeightField() {
   productForm.elements.boxWeight.required = isBox;
   if (isBox && !productForm.elements.boxWeight.value.trim()) productForm.elements.boxWeight.value = '10';
 }
-productForm.elements.unit.addEventListener('change',renderBoxWeightField);
+productForm.elements.unit.addEventListener('change',()=>{
+  renderBoxWeightField();
+  renderProductPriceMode();
+});
 
 function openProductCatalog({row,query='',product,table=1}={}) {
   if (activeSession?.role!=='admin') return;
