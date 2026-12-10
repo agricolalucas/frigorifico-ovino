@@ -431,7 +431,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .orders-sheet .order-actions{gap:4px}
 .orders-sheet .order-actions button{padding:3px 6px}
 .orders-sheet tfoot :is(th,td){background:#dcecf8;border-top:2px solid #98bdd7;color:#1c4d70;font-weight:750}
-#orderQuantityTotal span{display:block}
+#orderQuantityTotal span{display:block;white-space:nowrap}
+.order-cancelled-filter{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;white-space:nowrap}
+.order-cancelled-filter input{width:auto;margin:0;accent-color:#174b37}
 #downloadBlankCustomerPdf{margin-right:auto}
 #supplierForm:has(select[name=registryRole] option[value=supplier]:checked) #downloadBlankCustomerPdf{display:none}
 @media(max-width:500px){#downloadBlankCustomerPdf{margin-right:0;flex-basis:100%}}
@@ -664,7 +666,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 <section id="orders" hidden>
 <section class="panel order-panel">
-<div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><label class="order-cancelled-filter"><input type="checkbox" id="showCancelledOrders"> Mostrar cancelados</label><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
 <thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
@@ -4489,19 +4491,25 @@ async function orderRequest(query,{method='GET',body,resource='ovino_sales_order
 }
 
 function orderSheetTotals(orders) {
-  const units = new Map();
   let cents = 0;
+  let boxes = 0;
+  let units = 0;
+  let grams = 0;
+  let missingWeights = false;
   for (const order of orders) {
     if (order.cancelled_at) continue;
     cents += Math.round(Number(order.total)*100);
     for (const item of order.items || []) {
-      const unit = item.unit;
-      const amount = Number(item.qty);
-      if (typeof unit!=='string' || !unit || !Number.isFinite(amount)) continue;
-      units.set(unit,(units.get(unit) || 0)+Math.round(amount*1000));
+      const quantity = Number(item.qty);
+      if (!Number.isFinite(quantity) || quantity<=0) continue;
+      if (item.unit==='cx') boxes += quantity;
+      if (item.unit==='un') units += quantity;
+      const kilograms = item.unit==='kg' ? quantity : Number(item.qty_kg);
+      if (kilograms>0 && Number.isFinite(kilograms)) grams += Math.round(kilograms*1000);
+      else if (hasPackageWeight(item.unit)) missingWeights = true;
     }
   }
-  return {cents,units};
+  return {cents,boxes,units,grams,missingWeights};
 }
 
 function renderOrders() {
@@ -4509,7 +4517,9 @@ function renderOrders() {
   const list = orderElement('ordersList');
   orderElement('ordersOwnerHeading').hidden = !admin;
   orderElement('ordersTotalsLabel').colSpan = admin?4:3;
-  list.innerHTML = loadedOrders.map((order,index)=>{
+  const showCancelled = orderElement('showCancelledOrders').checked;
+  const visibleOrders = showCancelled ? loadedOrders : loadedOrders.filter(order=>!order.cancelled_at);
+  list.innerHTML = visibleOrders.map((order,index)=>{
     const items = order.items?.length ? order.items : [null];
     const span = ' rowspan="'+items.length+'"';
     const shade = index%2?' class="sheet-alternate"':'';
@@ -4534,11 +4544,12 @@ function renderOrders() {
       '<td class="num sheet-quantity">'+(item?orderEsc(orderItemQuantity(item)):'—')+'</td>'+
       (itemIndex===0?actions:'')+'</tr>').join('');
   }).join('');
-  const {cents,units} = orderSheetTotals(loadedOrders);
+  const {cents,boxes,units,grams,missingWeights} = orderSheetTotals(visibleOrders);
   const totals = orderElement('ordersTotals');
-  totals.hidden = loadedOrders.length===0;
-  orderElement('orderQuantityTotal').innerHTML = [...units].map(([unit,amount])=>
-    '<span>'+orderEsc(orderQty.format(amount/1000)+' '+unit)+'</span>').join('') || '—';
+  totals.hidden = visibleOrders.length===0;
+  const quantities = [orderQty.format(boxes)+' cx',orderQty.format(grams/1000)+(missingWeights?' kg informados':' kg')];
+  if (units) quantities.push(orderQty.format(units)+' un');
+  orderElement('orderQuantityTotal').innerHTML = quantities.map(quantity=>'<span>'+orderEsc(quantity)+'</span>').join('');
   orderElement('orderAmountTotal').textContent = orderMoney.format(cents/100);
 }
 
@@ -4552,13 +4563,15 @@ async function loadOrders(append=false) {
   status.textContent = 'Carregando pedidos…';
   try {
     const query = {order:'number.desc',limit:orderPageSize+1};
+    const showCancelled = orderElement('showCancelledOrders').checked;
+    if (!showCancelled) query.cancelled_at = 'is.null';
     if (append) query.number = 'lt.'+loadedOrders.at(-1).number;
     const results = await orderRequest(query);
     if (requestId!==ordersLoadId || !activeSession) return;
     loadedOrders = [...(append?loadedOrders:[]),...results.slice(0,orderPageSize)];
     renderOrders();
     orderElement('ordersMoreBar').hidden = results.length<=orderPageSize;
-    status.textContent = loadedOrders.length ? '' : 'Nenhum pedido de venda registrado.';
+    status.textContent = loadedOrders.length ? '' : showCancelled?'Nenhum pedido de venda registrado.':'Nenhum pedido ativo.';
   } catch (error) {
     if (requestId===ordersLoadId) status.textContent = error.message;
   } finally {
@@ -5359,6 +5372,10 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
   void refreshProductCatalog().catch(()=>{
     if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
   });
+});
+orderElement('showCancelledOrders').addEventListener('change',()=>{
+  renderOrders();
+  void loadOrders();
 });
 orderElement('refreshOrders').addEventListener('click',()=>loadOrders());
 orderElement('ordersMore').addEventListener('click',()=>loadOrders(true));
