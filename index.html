@@ -428,12 +428,15 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .orders-sheet .sheet-product{min-width:125px;overflow-wrap:anywhere}
 .orders-sheet .sheet-quantity,.orders-sheet .sheet-date,.orders-sheet .num{white-space:nowrap;font-variant-numeric:tabular-nums}
 .orders-sheet .sheet-quantity{font-weight:650}
-.orders-sheet .order-actions{gap:4px}
-.orders-sheet .order-actions button{padding:3px 6px}
+.orders-sheet .order-actions{gap:4px;flex-wrap:nowrap;white-space:nowrap}
+.orders-sheet .order-actions button{flex:0 0 auto;padding:3px 6px}
+.orders-sheet .sheet-actions{width:1%;white-space:nowrap}
+.orders-sheet .sheet-kg{white-space:nowrap;font-variant-numeric:tabular-nums}
+.orders-sheet tfoot{position:sticky;bottom:0;z-index:1}
 .orders-sheet tfoot :is(th,td){background:#dcecf8;border-top:2px solid #98bdd7;color:#1c4d70;font-weight:750}
 #orderQuantityTotal span{display:block;white-space:nowrap}
-.order-cancelled-filter{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;white-space:nowrap}
-.order-cancelled-filter input{width:auto;margin:0;accent-color:#174b37}
+.order-status-filter{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;white-space:nowrap}
+.order-status-filter select{width:auto;padding:5px 8px;font-size:13px}
 #downloadBlankCustomerPdf{margin-right:auto}
 #supplierForm:has(select[name=registryRole] option[value=supplier]:checked) #downloadBlankCustomerPdf{display:none}
 @media(max-width:500px){#downloadBlankCustomerPdf{margin-right:0;flex-basis:100%}}
@@ -666,12 +669,12 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 <section id="orders" hidden>
 <section class="panel order-panel">
-<div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><label class="order-cancelled-filter"><input type="checkbox" id="showCancelledOrders"> Mostrar cancelados</label><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Situação <select id="ordersStatusFilter"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
-<thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+<thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col" class="num">Kg</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col" class="sheet-actions">Ações</th></tr></thead>
 <tbody id="ordersList"></tbody>
-<tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos ativos exibidos</th><td id="orderQuantityTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
+<tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos ativos exibidos</th><td id="orderQuantityTotal" class="num"></td><td id="orderWeightTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
 </table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
@@ -4504,12 +4507,27 @@ function orderSheetTotals(orders) {
       if (!Number.isFinite(quantity) || quantity<=0) continue;
       if (item.unit==='cx') boxes += quantity;
       if (item.unit==='un') units += quantity;
-      const kilograms = item.unit==='kg' ? quantity : Number(item.qty_kg);
-      if (kilograms>0 && Number.isFinite(kilograms)) grams += Math.round(kilograms*1000);
+      const kilograms = orderWeightInKg(item);
+      if (kilograms!==null) grams += Math.round(kilograms*1000);
       else if (hasPackageWeight(item.unit)) missingWeights = true;
     }
   }
   return {cents,boxes,units,grams,missingWeights};
+}
+
+function orderMatchesStatus(order,status) {
+  return status==='todos' || Boolean(order.cancelled_at)===(status==='cancelados');
+}
+
+function orderListQuery(status,limit) {
+  const query = {order:'number.desc',limit};
+  if (status!=='todos') query.cancelled_at = status==='cancelados'?'not.is.null':'is.null';
+  return query;
+}
+
+function orderWeightInKg(item) {
+  const value = Number(item?.unit==='kg' ? item.qty : item?.qty_kg);
+  return Number.isFinite(value) && value>0 ? value : null;
 }
 
 function renderOrders() {
@@ -4517,8 +4535,8 @@ function renderOrders() {
   const list = orderElement('ordersList');
   orderElement('ordersOwnerHeading').hidden = !admin;
   orderElement('ordersTotalsLabel').colSpan = admin?4:3;
-  const showCancelled = orderElement('showCancelledOrders').checked;
-  const visibleOrders = showCancelled ? loadedOrders : loadedOrders.filter(order=>!order.cancelled_at);
+  const selectedStatus = orderElement('ordersStatusFilter').value;
+  const visibleOrders = loadedOrders.filter(order=>orderMatchesStatus(order,selectedStatus));
   list.innerHTML = visibleOrders.map((order,index)=>{
     const items = order.items?.length ? order.items : [null];
     const span = ' rowspan="'+items.length+'"';
@@ -4530,26 +4548,32 @@ function renderOrders() {
     const actions = '<td'+span+' class="sheet-date">'+orderDay(order.delivery)+'</td>'+
       '<td'+span+' class="num"><strong>'+orderMoney.format(order.total)+'</strong></td>'+
       '<td'+span+'><span class="badge '+(order.cancelled_at?'order-cancelled':order.issued_at?'ok':'')+'">'+
-      (order.cancelled_at?'Cancelado':order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td'+span+'><div class="order-actions">'+
+      (order.cancelled_at?'Cancelado':order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td'+span+' class="sheet-actions"><div class="order-actions">'+
       '<button type="button" data-order-view="'+orderEsc(order.id)+'">Ver pedido</button>'+
       (canEditOrder(order)?'<button type="button" data-order-edit="'+orderEsc(order.id)+'">Editar</button>':'')+
       (admin ? (order.issued_at ?
-        '<button type="button" data-order-note="'+orderEsc(order.id)+'">Ver nota de venda</button>' :
+        '<button type="button" data-order-note="'+orderEsc(order.id)+'" aria-label="Ver nota de venda">Ver nota</button>' :
         order.cancelled_at?'':'<button type="button" class="sheet-note-action" data-order-prepare-note="'+orderEsc(order.id)+'">Gerar nota</button>') : '')+
-      (admin && !order.cancelled_at?'<button type="button" class="sheet-cancel-action" data-order-cancel="'+orderEsc(order.id)+'">Cancelar pedido</button>':'')+
+      (admin && !order.cancelled_at?'<button type="button" class="sheet-cancel-action" data-order-cancel="'+orderEsc(order.id)+'" aria-label="Cancelar pedido">Cancelar</button>':'')+
       '</div></td>';
-    return items.map((item,itemIndex)=>'<tr'+shade+'>'+
-      (itemIndex===0?identity:'')+
-      '<td class="sheet-product">'+(item?orderEsc(item.product):'—')+'</td>'+
-      '<td class="num sheet-quantity">'+(item?orderEsc(orderItemQuantity(item)):'—')+'</td>'+
-      (itemIndex===0?actions:'')+'</tr>').join('');
+    return items.map((item,itemIndex)=>{
+      const kg = orderWeightInKg(item);
+      return '<tr'+shade+'>'+
+        (itemIndex===0?identity:'')+
+        '<td class="sheet-product">'+(item?orderEsc(item.product):'—')+'</td>'+
+        '<td class="num sheet-quantity">'+(item?orderEsc(orderQty.format(item.qty)+' '+item.unit):'—')+'</td>'+
+        '<td class="num sheet-kg">'+(kg===null?'—':orderQty.format(kg))+'</td>'+
+        (itemIndex===0?actions:'')+'</tr>';
+    }).join('');
   }).join('');
   const {cents,boxes,units,grams,missingWeights} = orderSheetTotals(visibleOrders);
   const totals = orderElement('ordersTotals');
   totals.hidden = visibleOrders.length===0;
-  const quantities = [orderQty.format(boxes)+' cx',orderQty.format(grams/1000)+(missingWeights?' kg informados':' kg')];
+  const quantities = [orderQty.format(boxes)+' cx'];
   if (units) quantities.push(orderQty.format(units)+' un');
-  orderElement('orderQuantityTotal').innerHTML = quantities.map(quantity=>'<span>'+orderEsc(quantity)+'</span>').join('');
+  orderElement('orderQuantityTotal').innerHTML = quantities.map(quantity=>'<span>'+quantity+'</span>').join('');
+  orderElement('orderWeightTotal').textContent = orderQty.format(grams/1000)+' kg';
+  orderElement('orderWeightTotal').title = missingWeights?'Soma dos pesos informados. Há itens sem peso cadastrado.':'';
   orderElement('orderAmountTotal').textContent = orderMoney.format(cents/100);
 }
 
@@ -4562,16 +4586,16 @@ async function loadOrders(append=false) {
   more.disabled = true;
   status.textContent = 'Carregando pedidos…';
   try {
-    const query = {order:'number.desc',limit:orderPageSize+1};
-    const showCancelled = orderElement('showCancelledOrders').checked;
-    if (!showCancelled) query.cancelled_at = 'is.null';
+    const selectedStatus = orderElement('ordersStatusFilter').value;
+    const query = orderListQuery(selectedStatus,orderPageSize+1);
     if (append) query.number = 'lt.'+loadedOrders.at(-1).number;
     const results = await orderRequest(query);
     if (requestId!==ordersLoadId || !activeSession) return;
     loadedOrders = [...(append?loadedOrders:[]),...results.slice(0,orderPageSize)];
     renderOrders();
     orderElement('ordersMoreBar').hidden = results.length<=orderPageSize;
-    status.textContent = loadedOrders.length ? '' : showCancelled?'Nenhum pedido de venda registrado.':'Nenhum pedido ativo.';
+    const emptyMessages = {ativos:'Nenhum pedido ativo.',todos:'Nenhum pedido de venda registrado.',cancelados:'Nenhum pedido cancelado.'};
+    status.textContent = loadedOrders.length ? '' : emptyMessages[selectedStatus];
   } catch (error) {
     if (requestId===ordersLoadId) status.textContent = error.message;
   } finally {
@@ -4998,7 +5022,102 @@ function orderPdfBytes(order,isNote,customer) {
   return frigovinoPdfBytes(pages);
 }
 
-function frigovinoPdfBytes(pages,{logo=frigovinoLogoBase64,width=587,height=448}={}) {
+function ordersReportPdf(orders, status, admin) {
+  const pageWidth = 842;
+  const pageHeight = 595;
+  const left = 24;
+  const columns = [
+    {label:'Pedido / Data',width:88},
+    {label:'Comprador',width:admin?157:226},
+    ...(admin?[{label:'Responsável',width:146}]:[]),
+    {label:'Produto',width:admin?155:232},
+    {label:'Quant.',width:58,right:true},
+    {label:'Kg',width:56,right:true},
+    {label:'Entrega',width:64},
+    {label:'Total',width:70,right:true}
+  ];
+  const width = columns.reduce((sum,column)=>sum+column.width,0);
+  const position = columns.map((_,index)=>left+columns.slice(0,index).reduce((sum,column)=>sum+column.width,0));
+  const pages = [];
+  let page;
+  let y;
+
+  function rectangle(x,bottom,w,h,color) {
+    page.push(color+' rg '+x+' '+bottom+' '+w+' '+h+' re f');
+  }
+
+  function text(value,x,baseline,{size=9,bold=false,color='0.12 0.21 0.18',right=false}={}) {
+    const font = bold?'bold':'body';
+    const start = right ? x-orderPdfTextWidth(value,size,font) : x;
+    page.push('BT '+color+' rg /'+(bold?'Bold':'Body')+' '+size+' Tf 1 0 0 1 '+start.toFixed(2)+' '+baseline+' Tm ('+orderPdfString(value)+') Tj ET');
+  }
+
+  function cellText(value,index,baseline,opts={}) {
+    const col = columns[index];
+    text(value,position[index]+(col.right?col.width-6:6),baseline,{...opts,right:col.right});
+  }
+
+  function newPage() {
+    page = [];
+    pages.push(page);
+    page.push('q 48 0 0 36.635 24 535 cm /Logo Do Q');
+    text('Relatório de pedidos de venda',84,558,{size:19,bold:true});
+    const statusName = {ativos:'Ativos',todos:'Todos',cancelados:'Cancelados'}[status];
+    text('Situação: '+statusName+' · Emitido em '+orderDate.format(new Date()),84,540,{size:10});
+    rectangle(left,501,width,22,'0.14 0.33 0.27');
+    columns.forEach((col,index)=>cellText(col.label,index,509,{size:9,bold:true,color:'1 1 1'}));
+    y = 501;
+  }
+
+  function rowContent(order,item,showOrder) {
+    const kg = orderWeightInKg(item);
+    return [
+      showOrder ? [orderNumber(order),orderDate.format(new Date(order.created_at)),...(order.cancelled_at?['Cancelado']:[])] : [''],
+      showOrder ? [order.buyer||'—'] : [''],
+      ...(admin?[showOrder?[order.representative||'—']:['']]:[]),
+      [item?.product||'—'],
+      [item?orderQty.format(item.qty)+' '+item.unit:'—'],
+      [kg===null?'—':orderQty.format(kg)],
+      [showOrder?orderDay(order.delivery):''],
+      [showOrder?orderMoney.format(order.total):'']
+    ].map((lines,index)=>lines.flatMap(value=>orderPdfWrap(value,columns[index].width-12,9)));
+  }
+
+  newPage();
+  for (const [index,order] of orders.entries()) {
+    for (const [itemIndex,item] of (order.items?.length?order.items:[null]).entries()) {
+      let cells = rowContent(order,item,itemIndex===0);
+      let height = Math.max(20,Math.max(...cells.map(lines=>lines.length))*11+8);
+      if (y-height<46) {
+        newPage();
+        cells = rowContent(order,item,true);
+        height = Math.max(20,Math.max(...cells.map(lines=>lines.length))*11+8);
+      }
+      if (index%2 || order.cancelled_at) rectangle(left,y-height,width,height,order.cancelled_at?'0.97 0.93 0.92':'0.95 0.97 0.96');
+      cells.forEach((lines,column)=>lines.forEach((line,offset)=>cellText(line,column,y-13-offset*11)));
+      y -= height;
+      page.push('0.82 0.87 0.84 RG 0.4 w '+left+' '+y+' m '+(left+width)+' '+y+' l S');
+    }
+  }
+
+  if (y<87) newPage();
+  const {boxes,units,grams,cents,missingWeights} = orderSheetTotals(orders);
+  rectangle(left,y-24,width,24,'0.87 0.93 0.89');
+  text('Totais dos pedidos ativos do relatório',left+6,y-15,{bold:true});
+  const formattedQuantities = orderQty.format(boxes)+' cx'+(units?' · '+orderQty.format(units)+' un':'');
+  cellText(formattedQuantities,columns.length-4,y-15,{size:8,bold:true});
+  cellText(orderQty.format(grams/1000)+' kg',columns.length-3,y-15,{size:8,bold:true});
+  cellText(orderMoney.format(cents/100),columns.length-1,y-15,{size:9,bold:true});
+  if (missingWeights) text('Total em kg considera os pesos informados.',left+6,y-37,{size:8});
+
+  pages.forEach((commands,index)=>{
+    page = commands;
+    text((index+1)+' / '+pages.length,left+width,24,{size:8,right:true});
+  });
+  return frigovinoPdfBytes(pages,{pageWidth,pageHeight});
+}
+
+function frigovinoPdfBytes(pages,{logo=frigovinoLogoBase64,width=587,height=448,pageWidth=595,pageHeight=842}={}) {
   const jpegHex = [...atob(logo)].map(byte=>byte.charCodeAt(0).toString(16).padStart(2,'0')).join('')+'>';
   const pageIds = pages.map((_,index)=>7+index*2);
   const objects = [
@@ -5011,7 +5130,7 @@ function frigovinoPdfBytes(pages,{logo=frigovinoLogoBase64,width=587,height=448}
   ];
   pages.forEach((commands,index)=>{
     const content = commands.join('\n')+'\n';
-    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /Body 3 0 R /Bold 4 0 R /Serif 6 0 R >> /XObject << /Logo 5 0 R >> >> /Contents '+(pageIds[index]+1)+' 0 R >>');
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageWidth+' '+pageHeight+'] /Resources << /Font << /Body 3 0 R /Bold 4 0 R /Serif 6 0 R >> /XObject << /Logo 5 0 R >> >> /Contents '+(pageIds[index]+1)+' 0 R >>');
     objects.push('<< /Length '+content.length+' >>\nstream\n'+content+'endstream');
   });
   let pdf = '%PDF-1.4\n';
@@ -5373,12 +5492,44 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
     if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
   });
 });
-orderElement('showCancelledOrders').addEventListener('change',()=>{
+orderElement('ordersStatusFilter').addEventListener('change',()=>{
   renderOrders();
   void loadOrders();
 });
 orderElement('refreshOrders').addEventListener('click',()=>loadOrders());
 orderElement('ordersMore').addEventListener('click',()=>loadOrders(true));
+orderElement('downloadOrdersReport').addEventListener('click',async event=>{
+  const button = event.currentTarget;
+  const session = activeSession;
+  if (!session || button.disabled) return;
+  const status = orderElement('ordersStatusFilter').value;
+  const message = orderElement('ordersStatus');
+  const pageSize = 200;
+  const orders = [];
+  const query = {...orderListQuery(status,pageSize),select:'number,created_at,buyer,representative,items,delivery,total,cancelled_at'};
+  button.disabled = true;
+  message.textContent = 'Preparando relatório de pedidos…';
+  try {
+    let page;
+    do {
+      page = await orderRequest(query);
+      if (activeSession!==session) return;
+      orders.push(...page);
+      if (page.length===pageSize) query.number = 'lt.'+page.at(-1).number;
+    } while (page.length===pageSize);
+    if (!orders.length) {
+      message.textContent = 'Nenhum pedido para exportar com o filtro selecionado.';
+      return;
+    }
+    const pdf = ordersReportPdf(orders,status,session.role==='admin');
+    saveOrderFile(pdf,'FrigOvino - Relatório de pedidos - '+status+'.pdf','application/pdf');
+    message.textContent = '';
+  } catch (error) {
+    if (activeSession===session) message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 orderElement('addSalesOrderItem').addEventListener('click',()=>addOrderItem()?.focus());
 orderItems.addEventListener('input',updateOrderTotal);
 orderItems.addEventListener('click',event=>{
