@@ -366,8 +366,19 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #supplierDialog{width:min(1320px,calc(100% - 36px));max-width:none;max-height:calc(100dvh - 28px);padding:0;overflow:hidden}
 #supplierDialog[open]{display:flex;flex-direction:column}
 #supplierDialog .dialoghead{margin:0;padding:12px 22px;border-bottom:1px solid var(--line)}
-#supplierForm{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 22px 0;scroll-padding-bottom:74px}
-#supplierForm .formfooter{position:sticky;bottom:0;z-index:1;background:#fff;margin:12px -22px 0;padding:10px 22px;border-top:1px solid var(--line)}
+#supplierForm{display:flex;flex-direction:column;min-height:0}
+#supplierForm .registry-content{height:min(460px,62dvh);min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 22px;scrollbar-gutter:stable}
+#supplierForm .registry-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:6px 18px 0;background:#f0f5f1;border-bottom:1px solid #d2ded5}
+#supplierForm .registry-tabs button{border:1px solid transparent;border-radius:7px 7px 0 0;padding:7px 12px;background:transparent;color:#3d5048;font-size:13px;white-space:nowrap}
+#supplierForm .registry-tabs button:hover{background:#e4eee7}
+#supplierForm .registry-tabs [aria-selected=true]{border-color:#cbdad0;border-bottom-color:white;background:white;color:#174637;box-shadow:inset 0 2px #287254;margin-bottom:-1px}
+#supplierForm .registry-tab-panel[hidden],#supplierForm .registry-tabs [hidden]{display:none}
+#supplierForm .formfooter{flex:none;gap:6px;margin:0;padding:8px 22px;background:#fff;border-top:1px solid var(--line)}
+#supplierForm .formfooter button{padding:7px 10px;font-size:13px}
+#supplierForm #supplierStatus{margin:0;padding:5px 22px 0;font-size:13px}
+#supplierForm .officialLinks{gap:6px 12px;font-size:12px}
+#supplierForm .registry-content .formnote{font-size:12px}
+#supplierForm .registry-identity input,#supplierForm .registry-identity select,#supplierFields input{padding-block:6px}
 #supplierForm .registry-identity,#supplierForm .registry-communications{display:grid;gap:10px 16px}
 #supplierForm .registry-identity>.fields,#supplierForm .registry-identity>.quickline{margin:0;align-items:end}
 #supplierForm .registry-identity>.fields>label{grid-column:1/-1}
@@ -390,13 +401,12 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 @media(max-width:560px){
   #supplierDialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}
   #supplierDialog .dialoghead{padding-inline:12px}
-  #supplierForm{padding-inline:12px}
-  #supplierForm .formfooter{margin-inline:-12px;padding-inline:12px}
+  #supplierForm .registry-content,#supplierForm .formfooter,#supplierForm #supplierStatus{padding-inline:10px}
+  #supplierForm .registry-tabs{gap:2px;padding-inline:6px}
+  #supplierForm .registry-tabs button{padding-inline:7px;font-size:12px}
 }
-.registry-billing{margin-top:10px;border:1px solid var(--line);border-radius:8px}
-.registry-billing summary{cursor:pointer;padding:7px 10px;background:#edf3ef;color:#174637;font-weight:750}
-.registry-billing-body{display:grid;gap:6px;padding:6px}
-#supplierForm .registry-billing fieldset{margin:0;padding:5px 8px 7px}
+.registry-billing{display:grid;gap:10px;align-content:start}
+#supplierForm .registry-billing fieldset{margin:0;padding:6px 10px 10px;border-radius:6px;background:#f8faf8}
 .registry-billing legend{color:#174637;font-size:13px;font-weight:750}
 .registry-billing-grid,.billing-pair,.billing-seller{display:grid;gap:5px 8px;align-items:end}
 .registry-billing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -408,7 +418,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .registry-billing .billing-checks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:3px 0}
 .registry-billing .billing-checks label{display:inline-flex;align-items:center;gap:5px}
 .registry-billing input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#174637}
-.billing-print-grid{grid-template-columns:1fr 1fr 2fr 1fr}
+.billing-print-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:700px){.registry-billing-grid{grid-template-columns:minmax(0,1fr)}.billing-print-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .payment-picker-heading{margin-bottom:5px}
 .payment-picker-heading label{font-weight:700;font-size:13px}
@@ -838,12 +848,22 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <dialog id="dialog" aria-labelledby="formTitle"><div class="dialoghead"><h2 id="formTitle"></h2><button type="button" id="closeDialog" aria-label="Fechar">✕</button></div><form id="form"><div id="formContent"></div><p id="error" class="error" role="alert"></p><div class="formfooter"><button type="button" id="cancel">Cancelar</button><button type="submit" class="primary">Salvar movimento</button></div></form></dialog>
 <dialog id="supplierDialog" class="wide" aria-labelledby="supplierTitle"><div class="dialoghead"><h2 id="supplierTitle">Novo cadastro</h2><button type="button" id="closeSupplier" aria-label="Fechar cadastro">✕</button></div>
 <form id="supplierForm" autocomplete="off">
+<div class="registry-tabs" id="registryTabs" role="tablist" aria-label="Seções do cadastro">
+<button type="button" id="registryTabGeneral" role="tab" aria-selected="true" aria-controls="registryGeneral">Dados gerais</button>
+<button type="button" id="registryTabContacts" role="tab" aria-selected="false" aria-controls="registryContacts" tabindex="-1">Contatos</button>
+<button type="button" id="registryTabBilling" role="tab" aria-selected="false" aria-controls="registryBilling" tabindex="-1" data-customer-tab hidden>Faturamento</button>
+<button type="button" id="registryTabTaxes" role="tab" aria-selected="false" aria-controls="registryTaxes" tabindex="-1" data-customer-tab hidden>Fiscal</button>
+</div>
+<div class="registry-content" id="registryContent">
+<section id="registryGeneral" class="registry-tab-panel" role="tabpanel" aria-labelledby="registryTabGeneral">
 <div class="registry-identity"><div class="fields"><label>Tipo de cadastro<select name="registryRole" required><option value="">Selecione</option><option value="customer">Cliente</option><option value="supplier">Fornecedor</option><option value="both">Cliente e fornecedor</option></select></label></div>
 <div class="quickline"><label class="field">CPF ou CNPJ<input name="doc" maxlength="24" autocomplete="off" placeholder="Informe CPF ou CNPJ"></label><button type="button" id="lookupSupplier">Buscar CNPJ</button></div></div>
 <p class="formnote">Para CPF, importe o XML da NF-e do produtor ou consulte o cadastro estadual. A busca de CNPJ usa a BrasilAPI.</p>
 <div class="officialLinks"><a href="https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/Cnpjreva_S.aspx" target="_blank" rel="noopener noreferrer">Receita Federal · CNPJ</a><a href="https://www.gov.br/pt-br/servicos/consultar-cadastro-de-pessoas-fisicas" target="_blank" rel="noopener noreferrer">Receita Federal · CPF</a><a href="https://www.sefaz.mt.gov.br/cadastro/emissaocartao/emissaocartaocontribuinteacessodireto" target="_blank" rel="noopener noreferrer">Sefaz-MT · Consultar produtor por CPF</a><a href="https://www.sintegra.gov.br/new_bv.html" target="_blank" rel="noopener noreferrer">Sintegra por UF</a></div>
 <div class="quickline" id="registryXml" hidden><label class="field">Importar dados do produtor pelo XML<input type="file" id="supplierXml" accept=".xml,application/xml,text/xml"></label><button type="button" id="usePurchaseIssuer" hidden>Usar emitente do XML da compra</button></div>
-<p id="supplierStatus" role="status"></p><div class="fields" id="supplierFields"></div>
+<div class="fields" id="supplierFields"></div>
+</section>
+<section id="registryContacts" class="registry-tab-panel" role="tabpanel" aria-labelledby="registryTabContacts" hidden>
 <div class="registry-communications"><fieldset class="registry-contact">
 <legend>Contato e telefone</legend>
 <div id="registryContactRows"></div>
@@ -857,10 +877,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div id="registryEmailRows"></div>
 <button type="button" id="addRegistryEmail">+ Adicionar e-mail</button>
 </fieldset></div>
+</section>
 
-<details id="registryBilling" class="registry-billing" hidden>
-<summary>Dados de faturamento</summary>
-<div class="registry-billing-body">
+<section id="registryBilling" class="registry-tab-panel registry-billing" role="tabpanel" aria-labelledby="registryTabBilling" hidden>
 <fieldset><legend>Condições comerciais</legend>
 <div class="registry-billing-grid">
 <div class="billing-pair" role="group" aria-label="Portador">
@@ -892,6 +911,19 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </template>
 </fieldset>
 
+<fieldset><legend>Comissão e impressão</legend>
+<div class="registry-billing-grid billing-print-grid">
+<label>Comissão de venda (%)<input data-billing="commissionPercent" data-percent inputmode="decimal" maxlength="14"></label>
+<label>Matrícula<input data-billing="enrollment" maxlength="64"></label>
+<label>Imprime boleto<select data-billing="printBankSlip"><option value="">Selecione</option><option value="yes">Sim</option><option value="no">Não</option></select></label>
+</div>
+<div class="billing-checks">
+<label><input type="checkbox" data-billing="printSecondDescription">Imprime a segunda descrição do produto</label>
+</div>
+</fieldset>
+</section>
+
+<section id="registryTaxes" class="registry-tab-panel registry-billing" role="tabpanel" aria-labelledby="registryTabTaxes" hidden>
 <fieldset><legend>Impostos</legend>
 <div class="billing-checks">
 <label><input type="checkbox" data-billing="taxSubstitute">Cliente substituto tributário</label>
@@ -908,6 +940,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label>MVA/IVA (%)<input data-billing="mvaPercent" data-percent inputmode="decimal" maxlength="14"></label>
 <label>Carga tributária (%)<input data-billing="taxBurdenPercent" data-percent inputmode="decimal" maxlength="14"></label>
 </div>
+<label>Natureza da operação da NFS-e<input data-billing="nfseOperation" maxlength="160"></label>
 </div>
 </fieldset>
 
@@ -924,21 +957,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label>Redução da base do INSS (%)<input data-billing="inssBaseReductionPercent" data-percent inputmode="decimal" maxlength="14"></label>
 </div>
 </fieldset>
-
-<fieldset><legend>Comissão e impressão</legend>
-<div class="registry-billing-grid billing-print-grid">
-<label>Comissão de venda (%)<input data-billing="commissionPercent" data-percent inputmode="decimal" maxlength="14"></label>
-<label>Matrícula<input data-billing="enrollment" maxlength="64"></label>
-<label>Natureza da operação da NFS-e<input data-billing="nfseOperation" maxlength="160"></label>
-<label>Imprime boleto<select data-billing="printBankSlip"><option value="">Selecione</option><option value="yes">Sim</option><option value="no">Não</option></select></label>
+</section>
 </div>
-<div class="billing-checks">
-<label><input type="checkbox" data-billing="printSecondDescription">Imprime a segunda descrição do produto</label>
-</div>
-</fieldset>
-</div>
-</details>
-
+<p id="supplierStatus" role="status"></p>
 <div class="formfooter"><button type="button" id="downloadBlankCustomerPdf">Baixar ficha em branco (PDF)</button><button type="button" id="cancelSupplier">Cancelar</button><button type="submit" class="primary" id="saveSupplier">Salvar cadastro</button><button type="submit" id="saveAnotherSupplier">Salvar e cadastrar outro</button></div>
 </form></dialog>
 <dialog id="expenseDialog" class="wide" aria-labelledby="expenseTitle">
@@ -1863,7 +1884,7 @@ function updateRegistryRole(requestedRole) {
   inputs.doc.required = includesSupplier;
   $('registryXml').hidden = !includesSupplier;
   $('registryFarms').hidden = !includesSupplier;
-  registryBilling.hidden = select.value!=='customer' && select.value!=='both';
+  configureRegistryTabs(select.value==='customer' || select.value==='both');
 }
 function customerByDocument(doc) {
   return doc?registeredCustomers().find(item=>normalizeDocument(item.doc || '')===doc):null;
@@ -1902,7 +1923,7 @@ function openRegistryDialog({doc='',customerId='',fromPurchase=false,fromSale=fa
   const supplier = findRegistered(doc || customer?.doc || '');
   supplierContext = {fromPurchase,fromSale,fromExpense,fromOrder,supplierDoc:'',customerId:''};
   form.reset();
-  registryBilling.open = false;
+  selectRegistryTab(orderElement('registryTabGeneral'));
   fillCustomerBilling();
   fillRegistryEmails();
   fillRegistryContacts();
@@ -5696,8 +5717,51 @@ let buyerSearchVersion = 0;
 const buyerSearchKey = value => value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
 const cleanBuyerName = value => value.trim().replace(/\s+/g,' ');
 
-const registryBilling = orderElement('registryBilling');
-const billingFields = [...registryBilling.querySelectorAll('[data-billing]')];
+const registryTabs = orderElement('registryTabs');
+const registryTabButtons = [...registryTabs.querySelectorAll('[role=tab]')];
+const billingFields = [...orderElement('registryContent').querySelectorAll('[data-billing]')];
+
+function selectRegistryTab(tab) {
+  if (tab.hidden) return;
+  for (const button of registryTabButtons) {
+    const selected = button===tab;
+    button.setAttribute('aria-selected',String(selected));
+    button.tabIndex = selected?0:-1;
+    orderElement(button.getAttribute('aria-controls')).hidden = !selected;
+  }
+  orderElement('registryContent').scrollTop = 0;
+  if (tab.id==='registryTabBilling' && !paymentTerms.length) void refreshPaymentTerms();
+}
+
+function configureRegistryTabs(includesCustomer) {
+  for (const tab of registryTabs.querySelectorAll('[data-customer-tab]')) tab.hidden = !includesCustomer;
+  if (registryTabButtons.some(tab=>tab.hidden && tab.getAttribute('aria-selected')==='true')) {
+    selectRegistryTab(orderElement('registryTabGeneral'));
+  }
+}
+
+function showRegistryField(field) {
+  const panel = field.closest('.registry-tab-panel');
+  if (panel?.hidden) selectRegistryTab(orderElement(panel.getAttribute('aria-labelledby')));
+}
+
+registryTabs.addEventListener('click',event=>{
+  const tab = event.target.closest('[role=tab]');
+  if (tab) selectRegistryTab(tab);
+});
+registryTabs.addEventListener('keydown',event=>{
+  const tab = event.target.closest('[role=tab]');
+  const moves = {ArrowLeft:-1,ArrowRight:1,Home:0,End:0};
+  if (!tab || !Object.hasOwn(moves,event.key)) return;
+  event.preventDefault();
+  const available = registryTabButtons.filter(button=>!button.hidden);
+  const index = event.key==='Home'?0:event.key==='End'?available.length-1:
+    (available.indexOf(tab)+moves[event.key]+available.length)%available.length;
+  selectRegistryTab(available[index]);
+  available[index].focus();
+});
+orderElement('supplierForm').addEventListener('invalid',event=>showRegistryField(event.target),true);
+
 const billingSellerRows = orderElement('registryBillingSellers');
 const billingSellerLimit = 20;
 
@@ -5755,7 +5819,7 @@ function readCustomerBilling() {
   for (const input of billingFields) {
     const value = input.type==='checkbox'?input.checked:input.value.trim();
     if (value && input.hasAttribute('data-percent') && !/^\d+(?:[.,]\d+)?$/.test(value)) {
-      registryBilling.open = true;
+      showRegistryField(input);
       input.focus();
       throw new Error('Confira o percentual no campo '+input.labels[0].textContent.trim()+'.');
     }
@@ -5775,9 +5839,6 @@ billingSellerRows.addEventListener('click',event=>{
   button.closest('.billing-seller').remove();
   orderElement('addRegistryBillingSeller').disabled = false;
   orderElement('addRegistryBillingSeller').focus();
-});
-registryBilling.addEventListener('toggle',()=>{
-  if (registryBilling.open && !registryBilling.hidden && !paymentTerms.length) void refreshPaymentTerms();
 });
 
 function safeBuyerDetails(record) {
@@ -5944,8 +6005,8 @@ function openRepresentativeRegistry(name,fromOrder=true,buyer) {
   if (buyer && buyer.created_by!==activeSession.userId) return;
   representativeClientContext = {fromOrder,id:buyer?.id};
   sharedRegistryForm.reset();
-  registryBilling.open = false;
-  registryBilling.hidden = false;
+  configureRegistryTabs(true);
+  selectRegistryTab(orderElement('registryTabGeneral'));
   const record = buyer ? {...safeBuyerDetails(buyer.details),name:buyer.name,
     doc:buyer.document,phone:buyer.phone,email:buyer.email} : {};
   fillRegistryEmails(record);
@@ -5962,6 +6023,7 @@ function openRepresentativeRegistry(name,fromOrder=true,buyer) {
   orderElement('saveSupplier').textContent = fromOrder?'Salvar e usar no pedido':'Salvar cliente';
   orderElement('saveAnotherSupplier').hidden = true;
   orderElement('supplierStatus').textContent = '';
+  orderElement('supplierStatus').classList.remove('error');
   sharedRegistry.showModal();
   fields.name.focus();
 }
