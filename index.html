@@ -333,6 +333,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-entry .product-pick .buyer-options [role=option]{display:block}
 .order-entry .product-pick .buyer-options small{margin-left:8px}
 .order-entry td{vertical-align:top}
+.order-entry:has(#orderWeightHeading:not([hidden])){min-width:820px}
+.order-entry [data-order-weight][hidden],.order-entry #orderWeightHeading[hidden]{display:none}
+.order-entry [name=qtyKg]{text-align:right;font-variant-numeric:tabular-nums;background:#f1f5f2}
+#productBoxWeightField[hidden]{display:none}
 #productCatalogError:empty{display:none}
 #productsRegistry .price-table-picker{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 8px}
 #productsRegistry .price-table-picker [aria-pressed="true"]{background:var(--green);color:white;border-color:var(--green)}
@@ -712,7 +716,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="orderPaymentStatus" role="status"></p><div id="orderPaymentPreview" aria-live="polite"></div></div>
 </div></fieldset>
 <fieldset><legend>Produtos</legend>
-<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th>Quantidade</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
+<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th id="orderQuantityHeading">Quantidade</th><th id="orderWeightHeading" class="num" hidden>Quant. (kg)</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
 <div class="order-toolbar order-total"><div class="actions"><button type="button" id="addSalesOrderItem">+ Adicionar item</button><button type="button" id="registerProductFromOrder">+ Cadastrar produto</button></div><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
 </fieldset>
 <label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
@@ -749,6 +753,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="order-fields">
 <label class="field">Código do produto<input name="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="Ex. 00101" required aria-describedby="productCodeHelp"><small id="productCodeHelp">Informe os cinco dígitos, incluindo os zeros à esquerda.</small></label>
 <label class="field">Unidade<select name="unit" required><option value="kg">kg</option><option value="un">un</option><option value="cx">cx</option></select></label>
+<label class="field" id="productBoxWeightField" hidden>Peso por caixa (kg)<input name="boxWeight" inputmode="decimal" maxlength="10" placeholder="Ex. 12,500" disabled></label>
 <label class="field order-full">Descrição do produto<input name="name" maxlength="160" required></label>
 <label class="field">NCM<input name="ncm" inputmode="numeric" maxlength="10" placeholder="8 dígitos" aria-describedby="productNcmHelp"><small id="productNcmHelp">Opcional. Informe o código fiscal do produto.</small></label>
 <label class="field" id="productPriceModeField" hidden>Tipo de preço
@@ -4399,6 +4404,10 @@ const orderDialog = orderElement('salesOrderDialog');
 const detailDialog = orderElement('orderDetailDialog');
 const orderMoney = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const orderQty = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+const boxWeight = item => Number(item?.box_weight_kg)>0 ? Number(item.box_weight_kg) : 0;
+const orderWeightLabel = item => item?.unit==='cx' && Number(item.qty_kg)>0 ? orderQty.format(Number(item.qty_kg)) : '—';
+const orderItemQuantity = item => orderQty.format(item.qty)+' '+item.unit+
+  (orderWeightLabel(item)!=='—' ? ' · '+orderWeightLabel(item)+' kg' : '');
 const orderDate = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Cuiaba'});
 const orderEsc = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const orderDay = value => value ? value.split('-').reverse().join('/') : '—';
@@ -4479,7 +4488,7 @@ function renderOrders() {
     return items.map((item,itemIndex)=>'<tr'+shade+'>'+
       (itemIndex===0?identity:'')+
       '<td class="sheet-product">'+(item?orderEsc(item.product):'—')+'</td>'+
-      '<td class="num sheet-quantity">'+(item?orderEsc(orderQty.format(item.qty)+' '+item.unit):'—')+'</td>'+
+      '<td class="num sheet-quantity">'+(item?orderEsc(orderItemQuantity(item)):'—')+'</td>'+
       (itemIndex===0?actions:'')+'</tr>').join('');
   }).join('');
   const {cents,units} = orderSheetTotals(loadedOrders);
@@ -4525,6 +4534,7 @@ function addOrderItem() {
     '<div class="buyer-options" role="listbox" aria-label="Produtos cadastrados" hidden></div></div></td>'+
     '<td><input name="unit" aria-label="Unidade" readonly></td>'+
     '<td><input name="qty" aria-label="Quantidade" type="number" min="0.001" max="999999" step="0.001" required></td>'+
+    '<td data-order-weight hidden><input name="qtyKg" aria-label="Quantidade em kg" readonly tabindex="-1"></td>'+
     '<td><input name="price" aria-label="Preço unitário" type="number" min="0.01" max="999999" step="0.01" required></td>'+
     '<td class="num"><output>'+orderMoney.format(0)+'</output></td><td><button type="button" data-remove-order-item aria-label="Remover produto">×</button></td>';
   updateOrderTotal();
@@ -4533,11 +4543,23 @@ function addOrderItem() {
 
 function updateOrderTotal() {
   let total = 0;
+  const showWeight = Array.from(orderItems.rows).some(row=>row.querySelector('[name=unit]').value==='cx');
+  orderElement('orderWeightHeading').hidden = !showWeight;
+  orderElement('orderQuantityHeading').textContent = showWeight?'Quant. (unid.)':'Quantidade';
   for (const row of orderItems.rows) {
     const qty = row.querySelector('[name=qty]');
     const unit = row.querySelector('[name=unit]').value;
     const price = row.querySelector('[name=price]');
     qty.min = qty.step = unit==='kg'?'0.001':'1';
+    qty.setAttribute('aria-label',unit==='cx'?'Quantidade de caixas':'Quantidade');
+    price.setAttribute('aria-label',unit==='cx'?'Preço por caixa':'Preço unitário');
+    const kgField = row.querySelector('[name=qtyKg]');
+    const each = boxWeight(selectionForOrderRow.get(row));
+    kgField.closest('td').hidden = !showWeight;
+    kgField.hidden = unit!=='cx';
+    kgField.value = each && Number(qty.value)>0 ? orderQty.format(Number(qty.value)*Math.round(each*1000)/1000) : '';
+    kgField.placeholder = each ? '' : 'Peso a cadastrar';
+    kgField.title = each ? orderQty.format(each)+' kg por caixa' : 'Cadastre o peso por caixa no produto';
     const subtotal = orderLineCents(Number(qty.value),Number(price.value));
     row.querySelector('output').value = orderMoney.format(subtotal/100);
     row.querySelector('button').disabled = orderItems.rows.length<=1;
@@ -4579,10 +4601,21 @@ async function saveSalesOrder(event) {
     }
     return;
   }
+  const missingWeight = Array.from(orderItems.rows).find(row=>{
+    const item = selectionForOrderRow.get(row);
+    return row.querySelector('[name=unit]').value==='cx' && !item.existing && !boxWeight(item);
+  });
+  if (missingWeight) {
+    message.textContent = 'Cadastre o peso por caixa de '+missingWeight.querySelector('[name=product]').value+' em Produtos.';
+    missingWeight.querySelector('[name=qty]').focus();
+    return;
+  }
   body.items = Array.from(orderItems.rows,row=>{
     const selected = selectionForOrderRow.get(row);
-    return {...(selected.legacy || {product_id:selected.id}),
+    const item = {...(selected.legacy || {product_id:selected.id}),
       qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber};
+    if (row.querySelector('[name=unit]').value==='cx' && boxWeight(selected)) item.box_weight_kg = boxWeight(selected);
+    return item;
   });
   savingOrder = true;
   disableOrderForm(true);
@@ -4620,14 +4653,16 @@ function showOrderDetail(order,documentType) {
     ['Forma e condição de pagamento',order.payment]
   ];
   if (note) facts.splice(2,0,['Emissão da nota',orderDate.format(new Date(order.issued_at))]);
+  const showWeight = order.items.some(item=>item.unit==='cx');
   orderElement('orderDetail').innerHTML = '<dl class="order-facts">'+facts.map(([label,value])=>
     '<div><dt>'+label+'</dt><dd>'+orderEsc(value||'—')+'</dd></div>').join('')+'</dl>'+
     paymentDatesMarkup(order.payment_schedule,'Vencimentos')+
     '<div class="tablewrap order-detail-table"><table class="order-table"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th>'+
-    '<th class="num">Quantidade</th><th class="num">Preço unitário</th><th class="num">Subtotal</th></tr></thead><tbody>'+
+    '<th class="num">Quantidade</th>'+(showWeight?'<th class="num">Quant. (kg)</th>':'')+
+    '<th class="num">Preço unitário</th><th class="num">Subtotal</th></tr></thead><tbody>'+
     order.items.map(item=>'<tr><td>'+orderEsc(item.code || '—')+'</td><td>'+orderEsc(item.product)+'</td><td>'+orderEsc(item.unit)+'</td><td class="num">'+orderQty.format(item.qty)+
-      '</td><td class="num">'+orderMoney.format(item.price)+'</td><td class="num">'+orderMoney.format(orderLineCents(item.qty,item.price)/100)+'</td></tr>').join('')+
-    '</tbody><tfoot><tr><th colspan="5">Total</th><th class="num">'+orderMoney.format(order.total)+'</th></tr></tfoot></table></div>'+
+      '</td>'+(showWeight?'<td class="num">'+orderWeightLabel(item)+'</td>':'')+'<td class="num">'+orderMoney.format(item.price)+'</td><td class="num">'+orderMoney.format(orderLineCents(item.qty,item.price)/100)+'</td></tr>').join('')+
+    '</tbody><tfoot><tr><th colspan="'+(showWeight?6:5)+'">Total</th><th class="num">'+orderMoney.format(order.total)+'</th></tr></tfoot></table></div>'+
     (order.notes?'<h3>Observações</h3><p class="order-notes">'+orderEsc(order.notes)+'</p>':'')+
     (note?'<p>Documento comercial sem valor fiscal.</p>':'');
   orderElement('issueSalesNote').hidden = activeSession.role!=='admin' || note || Boolean(order.issued_at);
@@ -4830,9 +4865,11 @@ function orderPdfBytes(order,isNote,customer) {
     ...paymentDatesText(order.payment_schedule)
   ];
   factsSection('Entrega e pagamento',orderFacts);
+  const showWeight = order.items.some(item=>item.unit==='cx');
   const columns = [
     {label:'Código',x:left+8},{label:'Produto / descrição',x:left+68},
-    {label:'Un.',x:left+285},{label:'Qtd.',x:left+333,end:left+363},
+    {label:'Un.',x:left+(showWeight?241:285)},{label:'Qtd.',x:left+(showWeight?266:333),end:left+(showWeight?300:363)},
+    ...(showWeight?[{label:'Qtd. (kg)',x:left+304,end:left+363}]:[]),
     {label:'Preço unitário',x:left+369,end:left+438},{label:'Subtotal',x:left+446,end:right-8}
   ];
   function tableHeader() {
@@ -4844,14 +4881,14 @@ function orderPdfBytes(order,isNote,customer) {
   }
   tableHeader();
   for (const [index,item] of order.items.entries()) {
-    const lines = orderPdfWrap(item.product,208,9);
+    const lines = orderPdfWrap(item.product,showWeight?164:208,9);
     const height = Math.max(25,lines.length*12+12);
     if (y-height<bottom) {
       addPage();
       tableHeader();
     }
     if (index%2===1) rect(left,y,width,height,'shade');
-    const values = [item.code || '—',lines[0],item.unit,orderQty.format(item.qty),orderMoney.format(item.price),orderMoney.format(orderLineCents(item.qty,item.price)/100)];
+    const values = [item.code || '—',lines[0],item.unit,orderQty.format(item.qty),...(showWeight?[orderWeightLabel(item)]:[]),orderMoney.format(item.price),orderMoney.format(orderLineCents(item.qty,item.price)/100)];
     values.forEach((value,i)=>{
       const col = columns[i];
       text(value,col.end || col.x,y-16,{align:col.end?'right':'left',max:col.end?col.end-col.x:undefined});
@@ -5635,7 +5672,7 @@ function renderProductCatalog() {
     const price = catalogUnitPrice(product,table,percent);
     const specific = product[productSpecificPriceColumns[table]]!=null;
     return '<tr><td><strong>'+orderEsc(product.code)+
-    '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.ncm || '—')+'</td><td>'+orderEsc(product.unit)+'</td>'+
+    '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.ncm || '—')+'</td><td>'+orderEsc(product.unit+(product.unit==='cx' && boxWeight(product)?' · '+orderQty.format(boxWeight(product))+' kg/cx':''))+'</td>'+
     '<td class="num">'+(price==null?'—':orderMoney.format(price))+(specific?'<br><small class="muted">Preço específico</small>':'')+'</td>'+
     (editable?'<td><button type="button" class="redirect" data-catalog-edit="'+orderEsc(product.id)+'">Editar</button></td>':'')+
     '</tr>';
@@ -5650,7 +5687,7 @@ async function refreshProductCatalog() {
       const records = [];
       let page;
       do {
-        const query = {select:'id,code,name,unit,ncm,unit_price,price_list_note,table_2_unit_price,table_3_unit_price',order:'code.asc',limit:200};
+        const query = {select:'id,code,name,unit,box_weight_kg,ncm,unit_price,price_list_note,table_2_unit_price,table_3_unit_price',order:'code.asc',limit:200};
         if (records.length) query.code = 'gt.'+records.at(-1).code;
         page = await productRequest(query);
         records.push(...page);
@@ -5782,6 +5819,14 @@ function renderProductPriceMode() {
 
 productForm.elements.priceMode.addEventListener('change',renderProductPriceMode);
 
+function renderBoxWeightField() {
+  const isBox = productForm.elements.unit.value==='cx';
+  orderElement('productBoxWeightField').hidden = !isBox;
+  productForm.elements.boxWeight.disabled = !isBox;
+  productForm.elements.boxWeight.required = isBox;
+}
+productForm.elements.unit.addEventListener('change',renderBoxWeightField);
+
 function openProductCatalog({row,query='',product,table=1}={}) {
   if (activeSession?.role!=='admin') return;
   productDialogRow = row;
@@ -5793,6 +5838,8 @@ function openProductCatalog({row,query='',product,table=1}={}) {
   fields.code.value = product?.code || (/^\d{5}$/.test(query.trim())?query.trim():'');
   fields.name.value = product?.name || (/^\d+$/.test(query.trim())?'':productName(query));
   fields.unit.value = product?.unit || 'kg';
+  fields.boxWeight.value = boxWeight(product) ? orderQty.format(boxWeight(product)).replaceAll('.','') : '';
+  renderBoxWeightField();
   fields.ncm.value = product?.ncm || '';
   const specific = product?.[productSpecificPriceColumns[table]];
   fields.priceMode.value = specific==null?'calculated':'specific';
@@ -5815,10 +5862,17 @@ productForm.addEventListener('submit',async event=>{
   const price = automatic?'':fields.unitPrice.value.trim();
   const priceColumn = productSpecificPriceColumns[table] || 'unit_price';
   const ncm = fields.ncm.value.trim();
-  const body = {name:productName(fields.name.value),unit:fields.unit.value,ncm:ncm.replaceAll('.','') || null,
+  const rawBoxWeight = fields.boxWeight.value.trim();
+  const weightKg = fields.unit.value==='cx' ? Number(rawBoxWeight.replace(',','.')) : null;
+  const body = {name:productName(fields.name.value),unit:fields.unit.value,box_weight_kg:weightKg,ncm:ncm.replaceAll('.','') || null,
     price_list_note:fields.priceListNote.value.trim() || null,
     [priceColumn]:price?Number(price.replace(',','.')):null};
   const error = orderElement('productCatalogError');
+  if (fields.unit.value==='cx' && (!/^\d{1,6}(?:[,.]\d{1,3})?$/.test(rawBoxWeight) || weightKg<=0 || weightKg>999999)) {
+    error.textContent = 'Informe o peso de uma caixa em kg, com até três casas decimais.';
+    fields.boxWeight.focus();
+    return;
+  }
   if (ncm && !/^(?:[0-9]{8}|[0-9]{4}\.[0-9]{2}\.[0-9]{2})$/.test(ncm)) {
     error.textContent = 'Informe um NCM de oito dígitos.';
     fields.ncm.focus();
@@ -6420,7 +6474,7 @@ function canEditOrder(order) {
 function renderOrderProducts(items) {
   if (!items?.length) return '—';
   return '<ul class="order-items-summary">'+items.map(item=>
-    '<li><span>'+orderEsc(item.product)+'</span><strong>'+orderEsc(orderQty.format(item.qty)+' '+item.unit)+'</strong></li>'
+    '<li><span>'+orderEsc(item.product)+'</span><strong>'+orderEsc(orderItemQuantity(item))+'</strong></li>'
   ).join('')+'</ul>';
 }
 
@@ -6456,8 +6510,8 @@ async function openOrderEditor(order) {
     row.querySelector('[name=unit]').value = item.unit;
     row.querySelector('[name=qty]').value = item.qty;
     row.querySelector('[name=price]').value = item.price;
-    if (item.product_id) selectionForOrderRow.set(row,{id:item.product_id,name:item.product,code:item.code,unit:item.unit});
-    else if (item.product && ['kg','un','cx'].includes(item.unit)) selectionForOrderRow.set(row,{legacy:item});
+    if (item.product_id) selectionForOrderRow.set(row,{id:item.product_id,name:item.product,code:item.code,unit:item.unit,box_weight_kg:item.box_weight_kg,existing:true});
+    else if (item.product && ['kg','un','cx'].includes(item.unit)) selectionForOrderRow.set(row,{legacy:item,box_weight_kg:item.box_weight_kg,existing:true});
   }
   if (!orderItems.rows.length) addOrderItem();
   updateOrderTotal();
@@ -6468,7 +6522,15 @@ async function openOrderEditor(order) {
     await Promise.allSettled([refreshPaymentTerms(),refreshProductCatalog()]);
     if (!orderDialog.open || editingSalesOrder!==order) return;
     for (const row of orderItems.rows) {
-      if (selectionForOrderRow.has(row)) continue;
+      const selected = selectionForOrderRow.get(row);
+      if (selected) {
+        if (row.querySelector('[name=unit]').value==='cx' && !boxWeight(selected)) {
+          const match = catalogProducts.find(product=>product.unit==='cx' &&
+            (selected.id ? product.id===selected.id : product.code===selected.legacy?.code));
+          if (boxWeight(match)) selected.box_weight_kg = match.box_weight_kg;
+        }
+        continue;
+      }
       const name = row.querySelector('[name=product]').value;
       const code = row.querySelector('[name=code]').value;
       const match = catalogProducts.find(product=>code?product.code===code:
@@ -6476,6 +6538,7 @@ async function openOrderEditor(order) {
       if (match) chooseCatalogProduct(row,match);
     }
     if (!paymentPicker.value) renderPaymentTerms(order.payment_id || 'legacy');
+    updateOrderTotal();
   } finally {
     if (editingSalesOrder===order) button.disabled = false;
   }
