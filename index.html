@@ -5028,11 +5028,12 @@ function ordersReportPdf(orders, status, admin) {
   const left = 24;
   const columns = [
     {label:'Pedido / Data',width:88},
-    {label:'Comprador',width:admin?157:226},
-    ...(admin?[{label:'Responsável',width:146}]:[]),
-    {label:'Produto',width:admin?155:232},
+    {label:'Comprador',width:admin?139:199},
+    ...(admin?[{label:'Responsável',width:126}]:[]),
+    {label:'Produto',width:admin?139:205},
     {label:'Quant.',width:58,right:true},
-    {label:'Kg',width:56,right:true},
+    {label:'Kg do item',width:49,right:true},
+    {label:'Total aprox. (kg)',width:61,right:true},
     {label:'Entrega',width:64},
     {label:'Total',width:70,right:true}
   ];
@@ -5065,11 +5066,11 @@ function ordersReportPdf(orders, status, admin) {
     const statusName = {ativos:'Ativos',todos:'Todos',cancelados:'Cancelados'}[status];
     text('Situação: '+statusName+' · Emitido em '+orderDate.format(new Date()),84,540,{size:10});
     rectangle(left,501,width,22,'0.14 0.33 0.27');
-    columns.forEach((col,index)=>cellText(col.label,index,509,{size:9,bold:true,color:'1 1 1'}));
+    columns.forEach((col,index)=>cellText(col.label,index,509,{size:col.label==='Total aprox. (kg)'?7:9,bold:true,color:'1 1 1'}));
     y = 501;
   }
 
-  function rowContent(order,item,showOrder) {
+  function rowContent(order,item,showOrder,orderWeight) {
     const kg = orderWeightInKg(item);
     return [
       showOrder ? [orderNumber(order),orderDate.format(new Date(order.created_at)),...(order.cancelled_at?['Cancelado']:[])] : [''],
@@ -5078,6 +5079,7 @@ function ordersReportPdf(orders, status, admin) {
       [item?.product||'—'],
       [item?orderQty.format(item.qty)+' '+item.unit:'—'],
       [kg===null?'—':orderQty.format(kg)],
+      showOrder ? orderWeight : [''],
       [showOrder?orderDay(order.delivery):''],
       [showOrder?orderMoney.format(order.total):'']
     ].map((lines,index)=>lines.flatMap(value=>orderPdfWrap(value,columns[index].width-12,9)));
@@ -5085,12 +5087,18 @@ function ordersReportPdf(orders, status, admin) {
 
   newPage();
   for (const [index,order] of orders.entries()) {
-    for (const [itemIndex,item] of (order.items?.length?order.items:[null]).entries()) {
-      let cells = rowContent(order,item,itemIndex===0);
+    const items = order.items?.length?order.items:[null];
+    const weights = items.map(orderWeightInKg);
+    const known = weights.filter(kg=>kg!==null);
+    const grams = known.reduce((total,kg)=>total+Math.round(kg*1000),0);
+    const orderWeight = known.length ? [orderQty.format(grams/1000)] : ['—'];
+    if (known.length && known.length<weights.length) orderWeight.push('parcial');
+    for (const [itemIndex,item] of items.entries()) {
+      let cells = rowContent(order,item,itemIndex===0,orderWeight);
       let height = Math.max(20,Math.max(...cells.map(lines=>lines.length))*11+8);
       if (y-height<46) {
         newPage();
-        cells = rowContent(order,item,true);
+        cells = rowContent(order,item,true,orderWeight);
         height = Math.max(20,Math.max(...cells.map(lines=>lines.length))*11+8);
       }
       if (index%2 || order.cancelled_at) rectangle(left,y-height,width,height,order.cancelled_at?'0.97 0.93 0.92':'0.95 0.97 0.96');
@@ -5105,7 +5113,7 @@ function ordersReportPdf(orders, status, admin) {
   rectangle(left,y-24,width,24,'0.87 0.93 0.89');
   text('Totais dos pedidos ativos do relatório',left+6,y-15,{bold:true});
   const formattedQuantities = orderQty.format(boxes)+' cx'+(units?' · '+orderQty.format(units)+' un':'');
-  cellText(formattedQuantities,columns.length-4,y-15,{size:8,bold:true});
+  cellText(formattedQuantities,columns.length-5,y-15,{size:8,bold:true});
   cellText(orderQty.format(grams/1000)+' kg',columns.length-3,y-15,{size:8,bold:true});
   cellText(orderMoney.format(cents/100),columns.length-1,y-15,{size:9,bold:true});
   if (missingWeights) text('Total em kg considera os pesos informados.',left+6,y-37,{size:8});
