@@ -4612,7 +4612,7 @@ async function saveSalesOrder(event) {
   }
   body.items = Array.from(orderItems.rows,row=>{
     const selected = selectionForOrderRow.get(row);
-    const item = {...(selected.legacy || {product_id:selected.id}),
+    const item = {...(selected.legacy || {product_id:selected.id,unit:selected.unit}),
       qty:row.querySelector('[name=qty]').valueAsNumber,price:row.querySelector('[name=price]').valueAsNumber};
     if (row.querySelector('[name=unit]').value==='cx' && boxWeight(selected)) item.box_weight_kg = boxWeight(selected);
     return item;
@@ -5824,6 +5824,7 @@ function renderBoxWeightField() {
   orderElement('productBoxWeightField').hidden = !isBox;
   productForm.elements.boxWeight.disabled = !isBox;
   productForm.elements.boxWeight.required = isBox;
+  if (isBox && !productForm.elements.boxWeight.value.trim()) productForm.elements.boxWeight.value = '10';
 }
 productForm.elements.unit.addEventListener('change',renderBoxWeightField);
 
