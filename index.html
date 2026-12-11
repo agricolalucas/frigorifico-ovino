@@ -421,6 +421,16 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .registry-billing .billing-checks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:3px 0}
 .registry-billing .billing-checks label{display:inline-flex;align-items:center;gap:5px}
 .registry-billing input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#174637}
+.registry-cnae{align-self:start;min-width:0}
+#registryCnaeSelected{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;font-size:13px}
+#registryCnaeResults{display:grid;max-height:170px;overflow:auto;margin-top:3px;border:1px solid var(--line);border-radius:6px;background:#fff}
+#registryCnaeResults button{border:0;border-radius:0;text-align:left;white-space:normal}
+#registryCnaeResults button+button{border-top:1px solid var(--line)}
+#registryCnaeDraft{margin-top:4px;padding:6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.registry-cnae-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.registry-cnae button{padding:4px 7px;font-size:12px}
+#registryCnaeStatus{margin:4px 0 0;font-size:12px}
+#registryCnaeStatus:empty,#registryCnaeSelected[hidden],#registryCnaeResults[hidden]{display:none}
 .billing-print-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:700px){.registry-billing-grid{grid-template-columns:minmax(0,1fr)}.billing-print-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .payment-picker-heading{margin-bottom:5px}
@@ -936,9 +946,25 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label><input type="checkbox" data-billing="icmsRelief">Possui desoneração de ICMS</label>
 </div>
 <div class="registry-billing-grid">
-<div class="billing-pair" role="group" aria-label="CNAE fiscal">
-<label>Cód. do CNAE<input data-billing="cnaeCode" maxlength="32"></label>
-<label>CNAE fiscal<input data-billing="cnaeName" maxlength="160"></label>
+<div class="registry-cnae" id="registryCnae">
+<label>CNAE fiscal<input id="registryCnaeQuery" type="search" maxlength="160" placeholder="Buscar por código ou descrição" aria-controls="registryCnaeResults" aria-describedby="registryCnaeStatus"></label>
+<input type="hidden" data-billing="cnaeCode" maxlength="32">
+<input type="hidden" data-billing="cnaeName" maxlength="160">
+<div id="registryCnaeSelected" hidden>
+<span id="registryCnaeLabel"></span><button type="button" id="clearRegistryCnae">Limpar CNAE</button>
+</div>
+<div id="registryCnaeResults" role="group" aria-label="CNAEs encontrados" hidden></div>
+<div id="registryCnaeDraft" hidden>
+<div class="billing-pair">
+<label>Cód. do CNAE<input id="newRegistryCnaeCode" inputmode="numeric" maxlength="12" placeholder="0000-0/00"></label>
+<label>Descrição da atividade<input id="newRegistryCnaeName" maxlength="160"></label>
+</div>
+<div class="registry-cnae-actions">
+<button type="button" class="primary" id="saveRegistryCnae">Salvar e selecionar CNAE</button>
+<button type="button" id="cancelRegistryCnae">Cancelar</button>
+</div>
+</div>
+<p id="registryCnaeStatus" role="status"></p>
 </div>
 <div class="billing-pair billing-pair-even">
 <label>MVA/IVA (%)<input data-billing="mvaPercent" data-percent inputmode="decimal" maxlength="14"></label>
@@ -5855,12 +5881,19 @@ function fillCustomerBilling(record={}) {
     if (input.type==='checkbox') input.checked = value===true;
     else input.value = value || '';
   }
+  resetRegistryCnaeSearch();
+  showSelectedRegistryCnae();
   billingSellerRows.replaceChildren();
   orderElement('addRegistryBillingSeller').disabled = false;
   for (const seller of billing.sellers || []) addRegistryBillingSeller(seller);
 }
 
 function readCustomerBilling() {
+  if (!registryCnaeDraft.hidden) {
+    showRegistryField(registryCnaeQuery);
+    registryCnaeCodeInput.focus();
+    throw new Error('Salve ou cancele o novo CNAE antes de salvar o cliente.');
+  }
   const values = {};
   for (const input of billingFields) {
     const value = input.type==='checkbox'?input.checked:input.value.trim();
@@ -5885,6 +5918,158 @@ billingSellerRows.addEventListener('click',event=>{
   button.closest('.billing-seller').remove();
   orderElement('addRegistryBillingSeller').disabled = false;
   orderElement('addRegistryBillingSeller').focus();
+});
+
+const registryCnae = orderElement('registryCnae');
+const registryCnaeQuery = orderElement('registryCnaeQuery');
+const registryCnaeResults = orderElement('registryCnaeResults');
+const registryCnaeDraft = orderElement('registryCnaeDraft');
+const registryCnaeStatus = orderElement('registryCnaeStatus');
+const registryCnaeCodeInput = orderElement('newRegistryCnaeCode');
+const registryCnaeNameInput = orderElement('newRegistryCnaeName');
+const registryCnaeSave = orderElement('saveRegistryCnae');
+const registryCnaeCancel = orderElement('cancelRegistryCnae');
+const registryCnaeCode = registryCnae.querySelector('[data-billing=cnaeCode]');
+const registryCnaeName = registryCnae.querySelector('[data-billing=cnaeName]');
+const cnaeRequest = (query,options) => orderRequest(query,{...options,resource:'ovino_cnae'});
+const cnaeDigits = value => value.replace(/\D/g,'');
+const cnaeCodeQuery = /^[0-9.\/\s-]+$/;
+const formatCnaeCode = code => code.replace(/^(\d{4})(\d)(\d{2})$/,'$1-$2/$3');
+let cnaeSearchTimer;
+let cnaeSearchVersion = 0;
+let cnaeMatches = [];
+
+function registryCnaeMessage(message,error=false) {
+  registryCnaeStatus.textContent = message;
+  registryCnaeStatus.classList.toggle('error',error);
+}
+
+function setRegistryCnaeSaving(saving) {
+  registryCnaeQuery.readOnly = saving;
+  for (const control of [registryCnaeCodeInput,registryCnaeNameInput,registryCnaeSave,registryCnaeCancel,orderElement('clearRegistryCnae')]) {
+    control.disabled = saving;
+  }
+}
+
+function resetRegistryCnaeSearch() {
+  clearTimeout(cnaeSearchTimer);
+  cnaeSearchVersion++;
+  cnaeMatches = [];
+  registryCnaeQuery.value = '';
+  registryCnaeResults.replaceChildren();
+  registryCnaeResults.hidden = true;
+  registryCnaeDraft.hidden = true;
+  setRegistryCnaeSaving(false);
+  registryCnaeMessage('');
+}
+
+function showSelectedRegistryCnae() {
+  orderElement('registryCnaeLabel').textContent = [formatCnaeCode(registryCnaeCode.value),registryCnaeName.value].filter(Boolean).join(' · ');
+  orderElement('registryCnaeSelected').hidden = !registryCnaeCode.value && !registryCnaeName.value;
+}
+
+function selectRegistryCnae({code='',name=''}={}) {
+  registryCnaeCode.value = code;
+  registryCnaeName.value = name;
+  resetRegistryCnaeSearch();
+  showSelectedRegistryCnae();
+  registryCnaeQuery.focus();
+}
+
+function searchRegistryCnaes() {
+  clearTimeout(cnaeSearchTimer);
+  const version = ++cnaeSearchVersion;
+  cnaeMatches = [];
+  registryCnaeResults.replaceChildren();
+  registryCnaeResults.hidden = true;
+  registryCnaeDraft.hidden = true;
+  const value = registryCnaeQuery.value.trim();
+  const code = cnaeCodeQuery.test(value)?cnaeDigits(value):'';
+  const words = buyerSearchKey(value).match(/[\p{L}\p{N}]+/gu) || [];
+  const length = (code || words.join('')).length;
+  if (length===0) return registryCnaeMessage('');
+  if (length<2) return registryCnaeMessage('Digite pelo menos dois caracteres para buscar.');
+  registryCnaeMessage('Buscando CNAEs…');
+  cnaeSearchTimer = setTimeout(async ()=>{
+    try {
+      const filter = code?{code:'like.'+code+'*'}:{search_name:'like.*'+words.join('*')+'*'};
+      const matches = await cnaeRequest({select:'code,name',...filter,order:'code.asc',limit:15});
+      if (version!==cnaeSearchVersion || !orderElement('supplierDialog').open) return;
+      cnaeMatches = matches;
+      registryCnaeResults.innerHTML = matches.map(({code,name},index)=>
+        '<button type="button" data-cnae-index="'+index+'"><strong>'+orderEsc(formatCnaeCode(code))+'</strong> · '+orderEsc(name)+'</button>'
+      ).join('')+(matches.some(item=>item.code===code || buyerSearchKey(item.name)===buyerSearchKey(value))
+        ?'':'<button type="button" class="redirect" data-add-cnae>+ Adicionar novo CNAE</button>');
+      registryCnaeResults.hidden = false;
+      registryCnaeMessage(matches.length?'':'Nenhum CNAE encontrado.');
+    } catch {
+      if (version===cnaeSearchVersion) registryCnaeMessage('Não foi possível buscar os CNAEs. Tente novamente.',true);
+    }
+  },200);
+}
+
+async function saveRegistryCnae() {
+  if (registryCnaeSave.disabled || registryCnaeDraft.hidden) return;
+  const rawCode = registryCnaeCodeInput.value.trim();
+  const code = cnaeDigits(rawCode);
+  const name = registryCnaeNameInput.value.trim();
+  if (!cnaeCodeQuery.test(rawCode) || code.length!==7) {
+    registryCnaeCodeInput.focus();
+    return registryCnaeMessage('Informe o código CNAE com sete dígitos.',true);
+  }
+  if (!name) {
+    registryCnaeNameInput.focus();
+    return registryCnaeMessage('Informe a descrição da atividade.',true);
+  }
+  const version = cnaeSearchVersion;
+  setRegistryCnaeSaving(true);
+  registryCnaeMessage('Salvando CNAE…');
+  try {
+    const [created] = await cnaeRequest({on_conflict:'code',select:'code,name'},{
+      method:'POST',body:{code,name},prefer:'resolution=ignore-duplicates,return=representation'
+    });
+    const selected = created || (await cnaeRequest({code:'eq.'+code,select:'code,name'}))[0];
+    if (!selected) throw new Error('Não foi possível carregar o CNAE salvo.');
+    if (version!==cnaeSearchVersion || !orderElement('supplierDialog').open) return;
+    selectRegistryCnae(selected);
+    registryCnaeMessage(created?'CNAE cadastrado e selecionado.':'Código já cadastrado. O CNAE existente foi selecionado.');
+  } catch (error) {
+    if (version===cnaeSearchVersion) registryCnaeMessage(error.message,true);
+  } finally {
+    if (version===cnaeSearchVersion) setRegistryCnaeSaving(false);
+  }
+}
+
+registryCnaeQuery.addEventListener('input',searchRegistryCnaes);
+registryCnaeResults.addEventListener('click',event=>{
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (!button.hasAttribute('data-add-cnae')) return selectRegistryCnae(cnaeMatches[Number(button.dataset.cnaeIndex)]);
+  const value = registryCnaeQuery.value.trim();
+  const code = cnaeCodeQuery.test(value)?cnaeDigits(value):'';
+  registryCnaeCodeInput.value = code.length<=7?formatCnaeCode(code):'';
+  registryCnaeNameInput.value = code?'':value;
+  registryCnaeResults.hidden = true;
+  registryCnaeDraft.hidden = false;
+  registryCnaeMessage('');
+  (code.length===7?registryCnaeNameInput:registryCnaeCodeInput).focus();
+});
+registryCnaeCancel.addEventListener('click',()=>{
+  searchRegistryCnaes();
+  registryCnaeQuery.focus();
+});
+orderElement('clearRegistryCnae').addEventListener('click',()=>selectRegistryCnae());
+registryCnaeSave.addEventListener('click',saveRegistryCnae);
+registryCnae.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && (!registryCnaeResults.hidden || !registryCnaeDraft.hidden) && !registryCnaeSave.disabled) {
+    event.preventDefault();
+    resetRegistryCnaeSearch();
+    registryCnaeQuery.focus();
+  }
+  if (event.key!=='Enter' || !(event.target instanceof HTMLInputElement)) return;
+  event.preventDefault();
+  if (registryCnaeDraft.contains(event.target)) void saveRegistryCnae();
+  else registryCnaeResults.querySelector('button')?.focus();
 });
 
 function safeBuyerDetails(record) {
