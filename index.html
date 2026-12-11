@@ -379,6 +379,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #supplierForm .officialLinks{gap:6px 12px;font-size:12px}
 #supplierForm .registry-content .formnote{font-size:12px}
 #supplierForm .registry-identity input,#supplierForm .registry-identity select,#supplierFields input{padding-block:6px}
+#registryCustomerCodeField{display:grid;gap:4px;margin-top:8px;max-width:225px}
+#registryCustomerCodeField[hidden]{display:none}
+#registryCustomerCode{padding-block:6px}
 #supplierForm .registry-identity,#supplierForm .registry-communications{display:grid;gap:10px 16px}
 #supplierForm .registry-identity>.fields,#supplierForm .registry-identity>.quickline{margin:0;align-items:end}
 #supplierForm .registry-identity>.fields>label{grid-column:1/-1}
@@ -628,8 +631,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="tablewrap"><table><thead><tr><th>Fornecedor</th><th>CPF/CNPJ</th><th>Inscrição estadual</th><th>Município/UF</th><th>Fazendas de origem</th><th>Ação</th></tr></thead><tbody id="supplierRows"></tbody></table></div>
 </section>
 <section class="registrySection"><div class="panelhead"><h2>Clientes</h2></div>
-<div class="filter"><input type="search" id="customerQuery" aria-label="Buscar clientes" placeholder="Buscar cliente por nome, documento ou telefone"></div>
-<div class="tablewrap"><table><thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="customerRows"></tbody></table></div></section>
+<div class="filter"><input type="search" id="customerQuery" aria-label="Buscar clientes" placeholder="Buscar por código, nome, documento ou telefone"></div>
+<div class="tablewrap"><table><thead><tr><th>Código</th><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="customerRows"></tbody></table></div></section>
 </div>
 <section id="paymentRegistry" class="registrySection" aria-labelledby="paymentRegistryTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="paymentRegistryTitle">Condições de pagamento</h2><button type="button" id="newRegistryPayment" class="primary">+ Nova condição</button></div>
@@ -732,9 +735,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 <section id="representativeClients" class="panel" aria-labelledby="representativeClientsTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="representativeClientsTitle">Clientes</h2><button type="button" id="newRepresentativeClient" class="primary">+ Cadastrar cliente</button></div>
-<div class="filter"><input id="representativeClientSearch" type="search" aria-label="Buscar clientes" placeholder="Nome, documento ou telefone"></div>
+<div class="filter"><input id="representativeClientSearch" type="search" aria-label="Buscar clientes" placeholder="Código, nome, documento ou telefone"></div>
 <p id="representativeClientsStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Cliente</th><th>CPF ou CNPJ</th><th>Contato</th><th>Ação</th></tr></thead><tbody id="representativeClientsRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Cliente</th><th>CPF ou CNPJ</th><th>Contato</th><th>Ação</th></tr></thead><tbody id="representativeClientsRows"></tbody></table></div>
 </section>
 </div></main>
 </section>
@@ -858,6 +861,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <section id="registryGeneral" class="registry-tab-panel" role="tabpanel" aria-labelledby="registryTabGeneral">
 <div class="registry-identity"><div class="fields"><label>Tipo de cadastro<select name="registryRole" required><option value="">Selecione</option><option value="customer">Cliente</option><option value="supplier">Fornecedor</option><option value="both">Cliente e fornecedor</option></select></label></div>
 <div class="quickline"><label class="field">CPF ou CNPJ<input name="doc" maxlength="24" autocomplete="off" placeholder="Informe CPF ou CNPJ"></label><button type="button" id="lookupSupplier">Buscar CNPJ</button></div></div>
+<label id="registryCustomerCodeField" hidden>Código do cliente<input id="registryCustomerCode" readonly placeholder="Gerado ao salvar"></label>
 <p class="formnote">Para CPF, importe o XML da NF-e do produtor ou consulte o cadastro estadual. A busca de CNPJ usa a BrasilAPI.</p>
 <div class="officialLinks"><a href="https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/Cnpjreva_S.aspx" target="_blank" rel="noopener noreferrer">Receita Federal · CNPJ</a><a href="https://www.gov.br/pt-br/servicos/consultar-cadastro-de-pessoas-fisicas" target="_blank" rel="noopener noreferrer">Receita Federal · CPF</a><a href="https://www.sefaz.mt.gov.br/cadastro/emissaocartao/emissaocartaocontribuinteacessodireto" target="_blank" rel="noopener noreferrer">Sefaz-MT · Consultar produtor por CPF</a><a href="https://www.sintegra.gov.br/new_bv.html" target="_blank" rel="noopener noreferrer">Sintegra por UF</a></div>
 <div class="quickline" id="registryXml" hidden><label class="field">Importar dados do produtor pelo XML<input type="file" id="supplierXml" accept=".xml,application/xml,text/xml"></label><button type="button" id="usePurchaseIssuer" hidden>Usar emitente do XML da compra</button></div>
@@ -1896,6 +1900,7 @@ function populateRegistry(supplier,customer,requestedRole) {
   supplierContext.customerId = customer?.id || '';
   inputs.doc.value = record.doc || '';
   inputs.doc.readOnly = Boolean(supplier);
+  $('registryCustomerCode').value = formatCustomerCode(customer?.customerCode);
   fillSupplierForm(record);
   $('supplierTitle').textContent = 'Editar cadastro';
   updateRegistryRole(requestedRole || (supplier && customer?'both':supplier?'supplier':'customer'));
@@ -2301,12 +2306,13 @@ async function saveRegistryRecord(event) {
   let saleId = 'fornecedor:'+doc;
   if (includesCustomer) {
     const id = supplierContext.customerId || 'CLI-'+(crypto.randomUUID?.() ?? Date.now()+'-'+Math.random().toString(36).slice(2));
-    const customer = {...record,id,buyerDirectoryId:directoryBuyer.id};
+    const customer = {...record,id,buyerDirectoryId:directoryBuyer.id,customerCode:directoryBuyer.customer_code};
     const currentClients = registeredCustomers();
     next.customers = supplierContext.customerId?currentClients.map(item=>item.id===id?customer:item):[...currentClients,customer];
     saleId = id;
   }
   persistState(next);
+  const savedMessage = directoryBuyer?'Cliente '+formatCustomerCode(directoryBuyer.customer_code)+' salvo.':'Cadastro salvo.';
   $('supplierDialog').close();
   if (supplierContext.fromOrder && directoryBuyer && orderDialog.open) {
     useRegisteredOrderBuyer(directoryBuyer);
@@ -2322,13 +2328,13 @@ async function saveRegistryRecord(event) {
     $('expenseXmlStatus').textContent = storageWarning || 'Cadastro vinculado à despesa.';
     $('expenseContact').focus();
   } else {
-    $('notice').textContent = storageWarning || 'Cadastro salvo.';
+    $('notice').textContent = storageWarning || savedMessage;
   }
   renderSuppliers();
   renderCustomers();
   if (addAnother) {
     openRegistryDialog();
-    supplierStatus(storageWarning || 'Cadastro salvo. Informe os dados do próximo.');
+    supplierStatus(storageWarning || savedMessage+' Informe os dados do próximo.');
   }
 }
 
@@ -3208,6 +3214,10 @@ function saleGroups(lots) {
 const salePaymentMethods = ['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Boleto','Transferência bancária','Cheque','Outro'];
 const paymentTermLabel = days => days===0?'À vista (0 dias)':days===1?'1 dia':days+' dias';
 
+function formatCustomerCode(code) {
+  return code==null?'':String(code).padStart(6,'0');
+}
+
 function registeredCustomers(data=state) {
   return (data.customers || []).map(customer=>typeof customer==='string'
     ? {id:'legado:'+customer,name:customer,doc:'',phone:''}:customer);
@@ -3253,12 +3263,12 @@ function changeSaleCustomer(select) {
 }
 function renderCustomers() {
   const search = $('customerQuery').value.trim().toLocaleLowerCase('pt-BR');
-  const customers = registeredCustomers().filter(customer=>[customer.name,customer.doc,...configuredRegistryContacts(customer).flatMap(contact=>[contact.name,contact.phone])]
+  const customers = registeredCustomers().filter(customer=>[formatCustomerCode(customer.customerCode),customer.name,customer.doc,...configuredRegistryContacts(customer).flatMap(contact=>[contact.name,contact.phone])]
     .some(value=>value?.toLocaleLowerCase('pt-BR').includes(search)))
     .sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
-  $('customerRows').innerHTML = customers.map(customer=>'<tr><td>'+escapeHtml(customer.name)+(customer.contactName?'<small>'+escapeHtml(customer.contactName)+'</small>':'')+'</td><td>'+escapeHtml(customer.doc || '—')+
+  $('customerRows').innerHTML = customers.map(customer=>'<tr><td>'+escapeHtml(formatCustomerCode(customer.customerCode) || '—')+'</td><td>'+escapeHtml(customer.name)+(customer.contactName?'<small>'+escapeHtml(customer.contactName)+'</small>':'')+'</td><td>'+escapeHtml(customer.doc || '—')+
     '</td><td>'+escapeHtml(customer.phone || '—')+'</td><td><button type="button" class="redirect" data-edit-customer="'+
-    escapeHtml(customer.id)+'">Editar</button></td></tr>').join('') || '<tr><td colspan="4" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
+    escapeHtml(customer.id)+'">Editar</button></td></tr>').join('') || '<tr><td colspan="5" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
 function openStockSale(codes) {
   const chosen = new Set(codes);
@@ -4287,8 +4297,11 @@ refreshAdminBuyers = function refreshBuyers() {
     for (const buyer of directory) {
       const existing = byId.get(buyer.id) || byIdentity.get(buyerIdentity(buyer));
       const customer = {...existing,...safeBuyerDetails(buyer.details),id:existing?.id || 'CLI-'+buyer.id,buyerDirectoryId:buyer.id,
-        name:buyer.name,doc:buyer.document,phone:buyer.phone,email:buyer.email};
+        name:buyer.name,doc:buyer.document,phone:buyer.phone,email:buyer.email,customerCode:buyer.customer_code};
       merged.set(customer.id,customer);
+      if ($('supplierDialog').open && supplierContext?.customerId===customer.id) {
+        $('registryCustomerCode').value = formatCustomerCode(customer.customerCode);
+      }
     }
     const customers = [...merged.values()];
     if (JSON.stringify(state.customers)!==JSON.stringify(customers)) {
@@ -5739,7 +5752,7 @@ orderElement('representativeLogout').addEventListener('click',endAdminSession);
 const buyerInput = orderForm.elements.buyer;
 const buyerChoices = orderElement('buyerChoices');
 const buyerBox = orderElement('buyerPicker');
-const buyerSelectFields = 'id,name,document,phone,email,details,created_by';
+const buyerSelectFields = 'id,name,document,phone,email,details,created_by,customer_code';
 let selectedBuyer;
 let buyerResults = [];
 let buyerActiveIndex = -1;
@@ -5766,6 +5779,7 @@ function selectRegistryTab(tab) {
 }
 
 function configureRegistryTabs(includesCustomer) {
+  orderElement('registryCustomerCodeField').hidden = !includesCustomer;
   for (const tab of registryTabs.querySelectorAll('[data-customer-tab]')) tab.hidden = !includesCustomer;
   if (registryTabButtons.some(tab=>tab.hidden && tab.getAttribute('aria-selected')==='true')) {
     selectRegistryTab(orderElement('registryTabGeneral'));
@@ -6037,6 +6051,7 @@ function openRepresentativeRegistry(name,fromOrder=true,buyer) {
   if (buyer && buyer.created_by!==activeSession.userId) return;
   representativeClientContext = {fromOrder,id:buyer?.id};
   sharedRegistryForm.reset();
+  orderElement('registryCustomerCode').value = formatCustomerCode(buyer?.customer_code);
   configureRegistryTabs(true);
   selectRegistryTab(orderElement('registryTabGeneral'));
   const record = buyer ? {...safeBuyerDetails(buyer.details),name:buyer.name,
@@ -7291,12 +7306,12 @@ function renderRepresentativeClients() {
   if (activeSession?.role!=='representative') return;
   const query = buyerSearchKey(orderElement('representativeClientSearch').value);
   const customers = representativeClients.filter(buyer=>
-    [buyer.name,buyer.document,buyer.phone,buyer.details?.contactName].some(value=>buyerSearchKey(value || '').includes(query)));
+    [formatCustomerCode(buyer.customer_code),buyer.name,buyer.document,buyer.phone,buyer.details?.contactName].some(value=>buyerSearchKey(value || '').includes(query)));
   orderElement('representativeClientsRows').innerHTML = customers.map(buyer=>
-    '<tr><td><strong>'+orderEsc(buyer.name)+'</strong></td><td>'+orderEsc(formatCustomerDocument(buyer.document) || '—')+
+    '<tr><td>'+orderEsc(formatCustomerCode(buyer.customer_code) || '—')+'</td><td><strong>'+orderEsc(buyer.name)+'</strong></td><td>'+orderEsc(formatCustomerDocument(buyer.document) || '—')+
     '</td><td>'+orderEsc([buyer.details?.contactName,buyer.phone].filter(Boolean).join(' · ') || '—')+'</td><td>'+
     (buyer.created_by===activeSession.userId?'<button type="button" class="redirect" data-representative-client="'+orderEsc(buyer.id)+'">Editar</button>':'—')+'</td></tr>'
-  ).join('') || '<tr><td colspan="4" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
+  ).join('') || '<tr><td colspan="5" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
 
 async function loadRepresentativeClients() {
