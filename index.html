@@ -769,7 +769,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="orderPaymentStatus" role="status"></p><div id="orderPaymentPreview" aria-live="polite"></div></div>
 </div></fieldset>
 <fieldset><legend>Produtos</legend>
-<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th id="orderQuantityHeading">Quantidade</th><th id="orderWeightHeading" class="num" hidden>Quant. (kg)</th><th>Preço (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
+<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th id="orderQuantityHeading">Quantidade</th><th id="orderWeightHeading" class="num" hidden>Quant. (kg)</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
 <div class="order-toolbar order-total"><div class="actions"><button type="button" id="addSalesOrderItem">+ Adicionar item</button><button type="button" id="registerProductFromOrder">+ Cadastrar produto</button></div><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
 </fieldset>
 <label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
@@ -4587,7 +4587,21 @@ const orderPriceUnitLabel = {kg:'kg',cx:'caixa',un:'unidade'};
 const orderPriceUnit = item => item.price_per_kg!=null ? 'kg' : item.unit;
 const orderItemPriceLabel = item => orderMoney.format(item.price_per_kg ?? item.price)+' / '+orderPriceUnitLabel[orderPriceUnit(item)];
 // The order service expects the price per sales unit, rounded to cents.
-const orderBillingPrice = (price,selection) => selection?.pricePerKg ? orderLineCents(packageWeight(selection),price)/100 : price;
+function orderBillingPrice(price,selection) {
+  if (!selection?.pricePerKg) return price;
+  if (price===selection.savedPricePerKg) return selection.savedPrice;
+  return orderLineCents(packageWeight(selection),price)/100;
+}
+
+function showSavedOrderPrice(priceInput,selection) {
+  const weight = packageWeight(selection);
+  if (selection.unit==='cx' && weight && selection.savedPricePerKg==null) {
+    const pricePerKg = Math.round(selection.savedPrice*100/weight)/100;
+    if (pricePerKg>=0.01 && pricePerKg<=999999) selection.savedPricePerKg = pricePerKg;
+  }
+  selection.pricePerKg = selection.savedPricePerKg!=null;
+  priceInput.value = selection.savedPricePerKg ?? selection.savedPrice;
+}
 const orderPageSize = 30;
 let loadedOrders = [];
 let ordersLoadId = 0;
@@ -7113,9 +7127,10 @@ async function openOrderEditor(order) {
     row.querySelector('[name=code]').value = item.code || '';
     row.querySelector('[name=unit]').value = item.unit;
     row.querySelector('[name=qty]').value = item.qty;
-    row.querySelector('[name=price]').value = item.price_per_kg ?? item.price;
-    const selection = {unit:item.unit,pricePerKg:item.price_per_kg!=null,
+    const selection = {unit:item.unit,savedPrice:Number(item.price),
+      savedPricePerKg:item.price_per_kg==null ? undefined : Number(item.price_per_kg),
       box_weight_kg:item.box_weight_kg,unit_weight_kg:item.unit_weight_kg,existing:true};
+    showSavedOrderPrice(row.querySelector('[name=price]'),selection);
     if (item.product_id) selectionForOrderRow.set(row,{...selection,id:item.product_id,name:item.product,code:item.code});
     else if (item.product && ['kg','un','cx'].includes(item.unit)) selectionForOrderRow.set(row,{...selection,legacy:item});
   }
@@ -7133,7 +7148,13 @@ async function openOrderEditor(order) {
         if (hasPackageWeight(selected.unit) && !packageWeight(selected)) {
           const match = catalogProducts.find(product=>product.unit===selected.unit &&
             (selected.id ? product.id===selected.id : product.code===selected.legacy?.code));
-          if (packageWeight(match)) selected[packageWeightKey(selected.unit)] = packageWeight(match);
+          if (packageWeight(match)) {
+            selected[packageWeightKey(selected.unit)] = packageWeight(match);
+            const priceInput = row.querySelector('[name=price]');
+            if (!selected.pricePerKg && priceInput.valueAsNumber===selected.savedPrice) {
+              showSavedOrderPrice(priceInput,selected);
+            }
+          }
         }
         continue;
       }
