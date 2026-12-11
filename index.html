@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frigorífico Ovino | Controle de estoque</title>
 <meta name="description" content="Controle de estoque, lotes e produção de carne ovina.">
+<meta name="frigovino-nfe-entradas" content="">
 <meta name="frigovino-nfe-homologacao" content="https://3.138.138.169/nfe">
 <style>
 :root{font-family:Inter,system-ui,sans-serif;color:#172723;background:#f4f6f2;--green:#164a3b;--muted:#54645c;--line:#e0e7df;--light:#e6f2e9;--surface:#fff}
@@ -698,6 +699,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 </section>
 <section class="panel" id="expenses" hidden>
+<div class="panelhead registry-switch" role="group" aria-label="Seções de despesas">
+<button type="button" id="showExpenseLedger" aria-controls="expenseLedger" aria-pressed="true">Lançamentos</button>
+<button type="button" id="showExpenseEntries" aria-controls="expenseEntries" aria-pressed="false">Entradas</button>
+</div>
+<div id="expenseLedger">
 <div class="panelhead"><h2>Notas de despesas</h2><button type="button" class="primary" id="newExpense">+ Nova despesa</button></div>
 <div class="filter expenseFilters">
 <input type="search" id="expenseQuery" aria-label="Buscar despesas" placeholder="Buscar fornecedor, nota ou categoria">
@@ -706,6 +712,24 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </div>
 <div class="tablewrap"><table class="expenseTable"><thead><tr><th>Emissão</th><th>Nota / Série</th><th>Fornecedor</th><th>Categoria / Descrição</th><th>Pagamento</th><th>Vencimento</th><th class="num">Valor</th><th>Ação</th></tr></thead><tbody id="expenseRows"></tbody></table></div>
 <div class="footer" id="expenseTotals" aria-live="polite"></div>
+</div>
+<section id="expenseEntries" aria-labelledby="expenseEntriesTitle" hidden>
+<div class="panelhead"><h2 id="expenseEntriesTitle">NF-e recebidas</h2>
+<div class="actions"><a href="https://www.nfe.fazenda.gov.br/portal/principal.aspx" target="_blank" rel="noopener noreferrer">Portal Nacional da NF-e</a><button type="button" class="primary" id="syncExpenseEntries" disabled>Consultar SEFAZ</button></div>
+</div>
+<form class="filter expenseFilters" id="expenseEntriesFilters">
+<label class="field">CNPJ destinatário<input id="expenseEntriesCnpj" value="05.745.731/0001-80" readonly></label>
+<label class="field">Buscar<input type="search" name="query" maxlength="70" placeholder="Fornecedor, número ou chave"></label>
+<label class="field">Emissão de<input type="date" name="from"></label>
+<label class="field">Até<input type="date" name="to"></label>
+<button type="submit">Filtrar</button>
+</form>
+<p id="expenseEntriesStatus" class="order-message" role="status"></p>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="expenseEntriesTitle">
+<table class="expenseTable"><thead><tr><th scope="col">Emissão</th><th scope="col">NF-e / Série</th><th scope="col">Fornecedor</th><th scope="col">Chave de acesso</th><th scope="col" class="num">Valor</th><th scope="col">Situação</th><th scope="col">Arquivo</th></tr></thead><tbody id="expenseEntriesRows"></tbody></table>
+</div>
+<div class="footer"><button type="button" id="expenseEntriesMore" hidden>Carregar mais</button></div>
+</section>
 </section>
 <section id="orders" hidden>
 <section class="panel order-panel">
@@ -1093,6 +1117,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="formfooter"><button type="button" id="cancelReceipt">Cancelar</button><button type="submit" class="primary">Salvar recebimento</button></div>
 </form></dialog>
 <script src="emissao.js?v=1a7cb65c7b"></script>
+<script src="entradas.js"></script>
 <script>
 'use strict';
 (() => {
@@ -4055,7 +4080,7 @@ function showView(view) {
   if (view==='products') void refreshProductCatalog().catch(()=>{});
   if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
   if (view==='orders') void loadOrders();
-  if (view==='expenses') renderExpenses();
+  if (view==='expenses' && !$('expenseLedger').hidden) renderExpenses();
   if (view==='representatives') void loadRepresentativeAccesses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
 }
@@ -4279,6 +4304,12 @@ $('supplierForm').addEventListener('keydown',event=>{
     else if (!$('lookupSupplier').disabled) lookupSupplierRecord();
   }
 });
+window.FrigOvinoEntradas.mount({
+  endpoint:document.querySelector('meta[name="frigovino-nfe-entradas"]').content,
+  session:()=>activeSession,
+  dateLabel,formatMoney,saveOrderFile
+});
+$('showExpenseLedger').addEventListener('click',renderExpenses);
 $('expenseForm').addEventListener('submit',saveExpense);
 $('expenseForm').addEventListener('input',event=>{
   if (event.target.dataset.expenseItem || event.target.id==='expenseAdjustment') updateExpenseTotals();
