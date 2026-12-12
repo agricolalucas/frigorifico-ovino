@@ -597,7 +597,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" data-view="products">Produtos</button>
 <button type="button" data-view="orders">Pedidos de venda</button>
 <button type="button" data-view="sales">Vendas</button>
-<button type="button" data-view="representatives">Representantes</button>
+<button type="button" data-view="representatives">Base de Acessos</button>
 <button type="button" data-view="expenses">Despesas</button>
 </nav><div class="local">Registros salvos neste navegador.</div>
 </aside>
@@ -744,9 +744,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 </section>
 <section id="representatives" class="panel" hidden aria-labelledby="representativesTitle">
-<div class="panelhead order-toolbar"><h2 id="representativesTitle">Representantes</h2><button type="button" id="newRepresentative" class="primary">+ Novo representante</button></div>
+<div class="panelhead order-toolbar"><h2 id="representativesTitle">Acessos cadastrados</h2><button type="button" id="newRepresentative" class="primary">+ Novo acesso</button></div>
 <p id="representativesStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Nome</th><th>E-mail de acesso</th><th>Cadastro</th></tr></thead><tbody id="representativesRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Empresa</th><th>Nome do representante</th><th>Login</th><th>E-mail de contato</th><th>Telefone / WhatsApp</th><th>Cadastro</th></tr></thead><tbody id="representativesRows"></tbody></table></div>
 </section>
 </div></main></div>
 <section class="shell" id="representativeApp" hidden>
@@ -776,14 +776,17 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </div></main>
 </section>
 <dialog id="representativeFormDialog" class="wide" aria-labelledby="representativeFormTitle">
-<div class="dialoghead"><h2 id="representativeFormTitle">Novo representante</h2><button type="button" id="closeRepresentativeForm" aria-label="Fechar cadastro de representante">✕</button></div>
+<div class="dialoghead"><h2 id="representativeFormTitle">Novo acesso</h2><button type="button" id="closeRepresentativeForm" aria-label="Fechar cadastro de acesso">✕</button></div>
 <form id="representativeForm">
 <div class="order-fields">
-<label class="field order-full">Nome do representante<input name="name" required maxlength="120" autocomplete="off"></label>
-<label class="field">E-mail de acesso<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+<label class="field">Empresa<input name="company" required maxlength="160" autocomplete="organization"></label>
+<label class="field">Nome do representante<input name="name" required maxlength="120" autocomplete="name"></label>
+<label class="field">Login (e-mail de acesso)<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
 <label class="field">Senha inicial<input name="password" type="password" minlength="12" maxlength="72" required autocomplete="new-password" aria-describedby="representativePasswordHelp"><small id="representativePasswordHelp">Use pelo menos 12 caracteres.</small></label>
+<label class="field">E-mail de contato<input name="contactEmail" type="email" required maxlength="254" autocomplete="email"></label>
+<label class="field">Telefone / WhatsApp<input name="contact" type="tel" required maxlength="60" autocomplete="tel"></label>
 </div>
-<p class="formnote">O acesso inclui Pedidos de venda, Vendas e Clientes. Após salvar, forneça as credenciais ao representante.</p>
+<p class="formnote">Perfil de representante comercial.</p>
 <p class="error" id="representativeFormError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelRepresentativeForm">Cancelar</button><button type="submit" class="primary" id="saveRepresentative">Criar acesso</button></div>
 </form>
@@ -4061,7 +4064,7 @@ function showView(view) {
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
   $('newRegistry').hidden = view!=='cadastros' || $('peopleRegistry').hidden;
-  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',products:'Produtos',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Controle de acesso'}[view];
+  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',products:'Produtos',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Base de Acessos'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
@@ -4069,7 +4072,7 @@ function showView(view) {
     products:'Cadastre produtos e mantenha o catálogo de vendas atualizado.',
     orders:'Acompanhe os pedidos de todos os representantes e gere as notas de venda.',
     sales:'Contas a receber e histórico de vendas.',
-    representatives:'Cadastre acessos para os representantes comerciais.',
+    representatives:'Cadastre empresas e os acessos de seus representantes comerciais.',
     expenses:'Registre notas de despesas e consulte os valores por período.'
   }[view];
   if (view==='sales') {
@@ -7419,7 +7422,7 @@ async function representativeAccessRequest(body) {
     body:body ? JSON.stringify(body) : undefined
   });
   const result = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(result.error || 'Não foi possível acessar o cadastro de representantes.');
+  if (!response.ok) throw new Error(result.error || 'Não foi possível abrir a Base de Acessos.');
   return result;
 }
 
@@ -7427,14 +7430,16 @@ async function loadRepresentativeAccesses() {
   if (activeSession?.role!=='admin') return;
   const loadId = ++representativesLoadId;
   const status = orderElement('representativesStatus');
-  status.textContent = 'Carregando representantes…';
+  status.textContent = 'Carregando acessos…';
   try {
     const {representatives} = await representativeAccessRequest();
     if (loadId!==representativesLoadId) return;
     orderElement('representativesRows').innerHTML = representatives.map(user=>
-      '<tr><td><strong>'+orderEsc(user.name || '—')+'</strong></td><td>'+orderEsc(user.email)+
-      '</td><td>'+orderEsc(user.created_at?orderDate.format(new Date(user.created_at)):'—')+'</td></tr>').join('');
-    status.textContent = representatives.length?'':'Nenhum representante cadastrado.';
+      '<tr><td><strong>'+orderEsc(user.company || '—')+'</strong></td><td>'+orderEsc(user.name || '—')+
+      '</td><td>'+orderEsc(user.email || '—')+'</td><td>'+orderEsc(user.contactEmail || '—')+
+      '</td><td>'+orderEsc(user.contact || '—')+'</td><td>'+
+      orderEsc(user.created_at?orderDate.format(new Date(user.created_at)):'—')+'</td></tr>').join('');
+    status.textContent = representatives.length?'':'Nenhum acesso cadastrado.';
   } catch (error) {
     if (loadId===representativesLoadId) status.textContent = error.message;
   }
