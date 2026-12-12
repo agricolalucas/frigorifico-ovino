@@ -7,10 +7,17 @@ const cors = {
 };
 
 const json = (body: unknown, status = 200) => Response.json(body,{status,headers:cors});
+const cleanText = (value: unknown) => typeof value==='string' ? value.trim().replace(/\s+/g,' ') : '';
+const cleanEmail = (value: unknown) => typeof value==='string' ? value.trim().toLowerCase() : '';
+const validEmail = (value: string) => value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
 const representativeRecord = (user: AuthUser) => ({
   id:user.id,
   name:typeof user.user_metadata?.frigovino_nome==='string' ? user.user_metadata.frigovino_nome.slice(0,120) : '',
   email:user.email || '',
+  company:cleanText(user.app_metadata?.frigovino_empresa),
+  contactEmail:cleanEmail(user.app_metadata?.frigovino_email_contato),
+  contact:cleanText(user.app_metadata?.frigovino_contato),
   created_at:user.created_at || '',
 });
 
@@ -63,18 +70,31 @@ Deno.serve(async request=>{
     try { payload = await request.json(); } catch { return json({error:'Confira os dados do cadastro.'},400); }
     if (!payload || typeof payload!=='object') return json({error:'Confira os dados do cadastro.'},400);
     const input = payload as Record<string,unknown>;
-    const name = typeof input.name==='string'?input.name.trim().replace(/\s+/g,' '):'';
-    const email = typeof input.email==='string'?input.email.trim().toLowerCase():'';
+    const name = cleanText(input.name);
+    const email = cleanEmail(input.email);
+    const company = cleanText(input.company);
+    const contactEmail = cleanEmail(input.contactEmail);
+    const contact = cleanText(input.contact);
     const password = typeof input.password==='string'?input.password:'';
     const passwordLength = new TextEncoder().encode(password).length;
-    if (name.length<1 || name.length>120 || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    if (name.length<1 || name.length>120 || !validEmail(email)
       || password.length<12 || passwordLength>72) {
-      return json({error:'Informe nome, e-mail válido e senha inicial de pelo menos 12 caracteres, limitada a 72 bytes.'},400);
+      return json({error:'Informe nome, login com e-mail válido e senha inicial de pelo menos 12 caracteres, limitada a 72 bytes.'},400);
+    }
+    const hasCompanyDetails = ['company','contactEmail','contact'].some(field=>Object.hasOwn(input,field));
+    const appMetadata: Record<string,unknown> = {frigorifico_representante:true};
+    if (hasCompanyDetails) {
+      if (!company || company.length>160 || !validEmail(contactEmail) || !contact || contact.length>60) {
+        return json({error:'Informe empresa, e-mail de contato válido e telefone ou WhatsApp.'},400);
+      }
+      appMetadata.frigovino_empresa = company;
+      appMetadata.frigovino_email_contato = contactEmail;
+      appMetadata.frigovino_contato = contact;
     }
     const created = await fetch(projectUrl+'/auth/v1/admin/users',{
       method:'POST',headers:adminHeaders,signal:AbortSignal.timeout(7500),
       body:JSON.stringify({email,password,email_confirm:true,user_metadata:{frigovino_nome:name},
-        app_metadata:{frigorifico_representante:true}})
+        app_metadata:appMetadata})
     });
     if (!created.ok) {
       const error = await created.json().catch(()=>({}));
