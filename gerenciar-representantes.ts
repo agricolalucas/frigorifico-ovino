@@ -10,11 +10,18 @@ const json = (body: unknown, status = 200) => Response.json(body,{status,headers
 const cleanText = (value: unknown) => typeof value==='string' ? value.trim().replace(/\s+/g,' ') : '';
 const cleanEmail = (value: unknown) => typeof value==='string' ? value.trim().toLowerCase() : '';
 const validEmail = (value: string) => value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const accountRole = (user: AuthUser) => {
+  if (user.app_metadata?.frigorifico_admin===true) return null;
+  if (user.app_metadata?.frigorifico_funcionario===true) return 'employee';
+  if (user.app_metadata?.frigorifico_representante===true) return 'representative';
+  return null;
+};
 
 const representativeRecord = (user: AuthUser) => ({
   id:user.id,
   name:typeof user.user_metadata?.frigovino_nome==='string' ? user.user_metadata.frigovino_nome.slice(0,120) : '',
   email:user.email || '',
+  role:accountRole(user),
   company:cleanText(user.app_metadata?.frigovino_empresa),
   contactEmail:cleanEmail(user.app_metadata?.frigovino_email_contato),
   contact:cleanText(user.app_metadata?.frigovino_contato),
@@ -58,7 +65,7 @@ Deno.serve(async request=>{
         if (!result.ok) return json({error:'Não foi possível listar os representantes.'},502);
         const {users} = await result.json() as {users:AuthUser[]};
         for (const user of users) {
-          if (user.app_metadata?.frigorifico_representante===true && user.app_metadata?.frigorifico_admin!==true) {
+          if (accountRole(user)) {
             representatives.push(representativeRecord(user));
           }
         }
@@ -70,6 +77,8 @@ Deno.serve(async request=>{
     try { payload = await request.json(); } catch { return json({error:'Confira os dados do cadastro.'},400); }
     if (!payload || typeof payload!=='object') return json({error:'Confira os dados do cadastro.'},400);
     const input = payload as Record<string,unknown>;
+    const role = input.role ?? 'representative';
+    if (role!=='representative' && role!=='employee') return json({error:'Selecione um perfil válido.'},400);
     const name = cleanText(input.name);
     const email = cleanEmail(input.email);
     const company = cleanText(input.company);
@@ -82,7 +91,9 @@ Deno.serve(async request=>{
       return json({error:'Informe nome, login com e-mail válido e senha inicial de pelo menos 12 caracteres, limitada a 72 bytes.'},400);
     }
     const hasCompanyDetails = ['company','contactEmail','contact'].some(field=>Object.hasOwn(input,field));
-    const appMetadata: Record<string,unknown> = {frigorifico_representante:true};
+    const appMetadata: Record<string,unknown> = role==='employee'
+      ? {frigorifico_funcionario:true}
+      : {frigorifico_representante:true};
     if (hasCompanyDetails) {
       if (!company || company.length>160 || !validEmail(contactEmail) || !contact || contact.length>60) {
         return json({error:'Informe empresa, e-mail de contato válido e telefone ou WhatsApp.'},400);
