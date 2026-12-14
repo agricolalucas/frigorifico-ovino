@@ -310,6 +310,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .order-toolbar h2{margin:0}.order-message{padding:0 18px 10px}.order-message:empty{display:none}
 .order-table :is(th,td){padding:8px 12px;font-size:13px}.order-table td small{display:block;color:var(--muted)}
+.shipment-weight{width:8em;text-align:right}
+#shipmentDialog .order-table{min-width:450px}
+#shipmentRows .order-actions{margin:0}
 .order-table .order-actions{display:flex;gap:6px;flex-wrap:wrap}.order-actions button{padding:5px 8px;font-size:12px;white-space:nowrap}
 .order-fields,.order-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .order-full{grid-column:1/-1}.order-entry{min-width:645px}.order-entry th:first-child{width:38%}
@@ -733,7 +736,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 </section>
 <section id="orders" hidden>
-<section class="panel order-panel">
+<div class="panelhead registry-switch" id="orderSections" role="group" aria-label="Seções de pedidos de venda" hidden>
+<button type="button" id="showOrdersList" aria-controls="ordersLedger" aria-pressed="true">Pedidos</button>
+<button type="button" id="showShipments" aria-controls="orderShipments" aria-pressed="false">Embarque</button>
+</div>
+<section id="ordersLedger" class="panel order-panel">
 <div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Situação <select id="ordersStatusFilter"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
@@ -742,6 +749,14 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos ativos exibidos</th><td id="orderQuantityTotal" class="num"></td><td id="orderWeightTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
 </table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
+</section>
+<section id="orderShipments" class="panel" aria-labelledby="shipmentsTitle" hidden>
+<div class="panelhead order-toolbar"><h2 id="shipmentsTitle">Embarque</h2><button type="button" id="refreshShipments">Atualizar</button></div>
+<p id="shipmentsStatus" class="order-message" role="status"></p>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="shipmentsTitle">
+<table class="order-table"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col" class="num">Peso real (kg)</th><th scope="col">Ação</th></tr></thead><tbody id="shipmentRows"></tbody></table>
+</div>
+<div class="footer" id="shipmentsMoreBar" hidden><button type="button" id="shipmentsMore">Carregar mais pedidos</button></div>
 </section>
 </section>
 <section id="representatives" class="panel" hidden aria-labelledby="representativesTitle">
@@ -812,6 +827,21 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p class="formnote" id="representativeRoleHelp">O representante cadastra e acompanha seus próprios pedidos.</p>
 <p class="error" id="representativeFormError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelRepresentativeForm">Cancelar</button><button type="submit" class="primary" id="saveRepresentative">Criar acesso</button></div>
+</form>
+</dialog>
+<dialog id="shipmentDialog" class="wide" aria-labelledby="shipmentTitle">
+<div class="dialoghead"><h2 id="shipmentTitle">Lançar embarque</h2><button type="button" id="closeShipment" aria-label="Fechar embarque">✕</button></div>
+<form id="shipmentForm">
+<p id="shipmentBuyer" class="formnote"></p>
+<label class="field">Data do embarque<input type="date" name="shipped_on" required></label>
+<p class="formnote">Informe o peso da balança que será usado na NF-e. Para um item que ficou fora do carregamento, informe 0.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Pesagem por produto">
+<table class="order-table"><thead><tr><th scope="col">Produto</th><th scope="col" class="num">Quantidade do pedido</th><th scope="col" class="num">Peso previsto (kg)</th><th scope="col" class="num">Peso real (kg)</th></tr></thead>
+<tbody id="shipmentItemRows"></tbody>
+<tfoot><tr><th scope="row" colspan="3">Total carregado</th><td class="num"><output id="shipmentTotal">0 kg</output></td></tr></tfoot>
+</table></div>
+<p class="error" id="shipmentError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelShipment">Fechar</button><button class="primary" id="saveShipment" type="submit">Salvar embarque</button></div>
 </form>
 </dialog>
 <dialog id="salesOrderDialog" class="wide" aria-labelledby="salesOrderTitle">
@@ -3477,12 +3507,12 @@ function showSaleInvoice(sale) {
     ['Destinatário',sale.customer],['CPF ou CNPJ',doc || '—'],
     ['Data da venda',dateLabel(sale.issued || sale.date.slice(0,10))],
     ['Pagamento',[sale.payment,saleTerm(sale)].filter(Boolean).join(' · ') || '—'],
-    ['Total da venda',formatMoney(sale.total)]
+    ['Total da venda',sale.total===null?'—':formatMoney(sale.total)]
   ];
   $('saleInvoiceTitle').textContent = 'Emitir NF-e · '+(sale.reference || sale.id);
   $('saleInvoiceContent').innerHTML = '<dl class="saleDetailFacts">'+facts.slice(2).map(([label,value])=>
     '<div><dt>'+label+'</dt><dd>'+escapeHtml(value)+'</dd></div>').join('')+'</dl>';
-  $('saleInvoiceSavedItems').innerHTML = '<section class="saleDetailSection"><h3>Produtos da venda</h3><p>Comprador: '+escapeHtml(sale.customer)+'</p>'+saleProductsTable(sale)+'</section>';
+  $('saleInvoiceSavedItems').innerHTML = sale.statusOnly ? '' : '<section class="saleDetailSection"><h3>Produtos da venda</h3><p>Comprador: '+escapeHtml(sale.customer)+'</p>'+saleProductsTable(sale)+'</section>';
   const copyArea = $('saleInvoiceText');
   copyArea.hidden = true;
   copyArea.value = ['Venda '+sale.id,...facts.map(([label,value])=>label+': '+value),'','Produtos',
@@ -3498,7 +3528,7 @@ let selectedFiscalSale;
 
 let danfeUrl;
 function openSaleInvoiceHomologation(sale,documentNumber,contact) {
-  selectedFiscalSale = {saleId:sale.id,sale:{
+  selectedFiscalSale = {saleId:sale.id,statusOnly:sale.statusOnly,orderShipment:sale.orderShipment,sale:{
     destination:normalizeDocument(documentNumber || ''),
     total:sale.total,
     items:sale.items.map(({product,weight,price,total})=>({product,weight,price,total}))
@@ -3511,8 +3541,11 @@ function openSaleInvoiceHomologation(sale,documentNumber,contact) {
   $('transmitSaleInvoice').disabled = true;
   clearSaleInvoiceDanfe();
   if (window.FrigOvinoFiscal && saleInvoiceEndpoint) {
-    window.FrigOvinoFiscal.mount({...sale,customerDocument:documentNumber,fiscalCustomer:sale.fiscalCustomer || contact},form);
-    void fillSaleInvoiceCatalog(sale.items,form,selectedFiscalSale);
+    if (!sale.statusOnly) {
+      window.FrigOvinoFiscal.mount({...sale,customerDocument:documentNumber,fiscalCustomer:sale.fiscalCustomer || contact},form);
+      if (sale.orderShipment) form.querySelector('[name=pesoLiquido]').readOnly = true;
+      void fillSaleInvoiceCatalog(sale.items,form,selectedFiscalSale);
+    }
     showFiscalSaleResult({state:'new'});
     void fiscalSaleRequest('/status');
   } else {
@@ -3547,13 +3580,13 @@ $('saleInvoiceDialog').addEventListener('close',()=>{
 });
 
 function showFiscalSaleResult(result) {
-  $('saleInvoiceHomologationForm').hidden = result?.state!=='new';
+  $('saleInvoiceHomologationForm').hidden = result?.state!=='new' || Boolean(selectedFiscalSale?.statusOnly);
   $('saleInvoiceSavedItems').hidden = result?.state==='new';
   $('consultSaleInvoice').hidden = result?.state!=='pending';
   $('downloadSaleInvoiceXml').hidden = result?.state!=='authorized';
   $('showSaleInvoiceDanfe').hidden = result?.state!=='authorized';
   const status = {
-    new:'Preencha e valide os dados fiscais desta venda.',
+    new:selectedFiscalSale?.statusOnly || 'Preencha e valide os dados fiscais desta venda.',
     pending:'Resultado da transmissão pendente. Consulte a SEFAZ antes de tentar outra emissão.',
     authorized:'NF-e autorizada em homologação.',
     rejected:'NF-e de teste rejeitada pela SEFAZ.'
@@ -3567,6 +3600,8 @@ function showFiscalSaleResult(result) {
 async function fiscalSaleRequest(path,{file,fiscal}={}) {
   const selection = selectedFiscalSale;
   if (!selection || selection.busy || !saleInvoiceEndpoint || activeSession?.role!=='admin') return;
+  const generating = path==='/prever' || path==='/emitir';
+  if (generating && selection.statusOnly) return;
   const buttons = [...$('saleInvoiceHomologation').querySelectorAll('button')];
   const status = $('saleInvoiceHomologationStatus');
   const disabled = buttons.map(button=>button.disabled);
@@ -3574,6 +3609,16 @@ async function fiscalSaleRequest(path,{file,fiscal}={}) {
   buttons.forEach(button=>{button.disabled = true;});
   status.textContent = 'Processando…';
   try {
+    if (generating && selection.orderShipment) {
+      const {id,revision} = selection.orderShipment;
+      const [order] = await orderRequest({id:'eq.'+id,cancelled_at:'is.null',select:orderWithShipment});
+      if (selectedFiscalSale!==selection) return;
+      if (order?.shipment?.revision!==revision) {
+        selection.reviewed = undefined;
+        status.textContent = 'A pesagem mudou ou o pedido foi cancelado. Feche e reabra a NF-e.';
+        return;
+      }
+    }
     if (file?.size>500000) throw new Error('Selecione um XML de até 500 KB.');
     const body = {saleId:selection.saleId};
     if (file || fiscal) body.sale = selection.sale;
@@ -4106,7 +4151,7 @@ function showView(view) {
   if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
   if (view==='products') void refreshProductCatalog().catch(()=>{});
   if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
-  if (view==='orders') void loadOrders();
+  if (view==='orders') openOrderSection();
   if (view==='expenses' && !$('expenseLedger').hidden) renderExpenses();
   if (view==='representatives') void loadRepresentativeAccesses();
   if (view==='companyAccesses') void loadCompanyAccesses();
@@ -4403,7 +4448,6 @@ function showBuyerSyncError() {
 
 let salesOrderNotes = [];
 let salesOrderNotesRequest = 0;
-const salesOrderIssueDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Cuiaba'});
 
 async function loadOrderNotesForSales(append=false) {
   const panel = $('orderNotesSales');
@@ -4422,7 +4466,7 @@ async function loadOrderNotesForSales(append=false) {
   status.textContent = 'Carregando notas dos pedidos…';
   more.disabled = true;
   try {
-    const query = {issued_at:'not.is.null',order:'number.desc',limit:orderPageSize+1};
+    const query = {issued_at:'not.is.null',order:'number.desc',limit:orderPageSize+1,select:orderWithShipment};
     if (append && salesOrderNotes.length) query.number = 'lt.'+salesOrderNotes.at(-1).number;
     const page = await orderRequest(query);
     if (request!==salesOrderNotesRequest || activeSession!==session) return;
@@ -4430,9 +4474,10 @@ async function loadOrderNotesForSales(append=false) {
     rows.innerHTML = salesOrderNotes.map(order=>{
       const note = order.note_snapshot || order;
       const id = orderEsc(order.id);
-      const issue = canInvoiceOrderNote(note) ?
-        '<button type="button" class="issueInvoice" data-invoice-order-note="'+id+'">Emitir NF-e</button>' :
-        '<small>NF-e de teste disponível para itens em kg</small>';
+      const canIssue = order.shipment && !order.cancelled_at;
+      const issue = '<button type="button" class="issueInvoice" data-invoice-order-note="'+id+'">'+
+        (canIssue?'Emitir NF-e':'Consultar NF-e')+'</button>'+
+        (!order.shipment && !order.cancelled_at?'<small>Aguardando pesagem no Embarque</small>':'');
       return '<tr><td><strong>'+orderEsc(orderNumber(order,'NV'))+'</strong><small>'+
         orderEsc(orderNumber(order))+'</small></td><td>'+orderEsc(note.buyer)+'</td><td class="num">'+
         orderMoney.format(note.total)+'</td><td><div class="salesRowActions">'+
@@ -4447,32 +4492,23 @@ async function loadOrderNotesForSales(append=false) {
   }
 }
 
-function canInvoiceOrderNote(note) {
-  return Array.isArray(note.items) && note.items.length>0 &&
-    note.items.every(item=>String(item.unit).trim().toLowerCase()==='kg');
-}
-
 function orderNoteSale(order,documentNumber,customer) {
   const note = order.note_snapshot || order;
-  if (!canInvoiceOrderNote(note)) throw new Error('A NF-e de homologação aceita pedidos com todos os itens em kg.');
-  const items = note.items.map(item=>({
-    product:item.product,product_id:item.product_id,code:item.code,ncm:item.ncm,weight:Math.round(Number(item.qty)*1000),
-    price:Math.round(Number(item.price)*100),total:orderLineCents(Number(item.qty),Number(item.price))
-  }));
-  const total = Math.round(Number(note.total)*100);
-  if (items.some(item=>![item.weight,item.price,item.total].every(Number.isSafeInteger) ||
-      item.weight<=0 || item.price<=0 || item.total<=0) ||
-      !Number.isSafeInteger(total) || total!==items.reduce((sum,item)=>sum+item.total,0)) {
-    throw new Error('Confira os pesos, preços e o total da nota de venda.');
-  }
   const customerDocument = normalizeDocument(documentNumber || '');
-  if (![11,14].includes(customerDocument.length)) throw new Error('O pedido precisa de CPF ou CNPJ do cliente para a NF-e.');
   const date = new Date(note.issued_at || order.issued_at);
-  return {
+  const sale = {
     id:'PED-'+order.id,reference:orderNumber(order,'NV'),
     date:date.toISOString(),issued:salesOrderIssueDate.format(date),customer:note.buyer,
-    customerDocument,payment:note.payment,total,items,fiscalCustomer:customer,fiscalInstallments:note.payment_schedule
+    customerDocument,payment:note.payment,fiscalCustomer:customer,fiscalInstallments:note.payment_schedule
   };
+  if (!order.shipment || order.cancelled_at) {
+    return {...sale,statusOnly:order.cancelled_at?'Pedido cancelado.':'Lance o peso real em Pedidos de venda → Embarque para emitir a NF-e.',
+      items:[],total:null};
+  }
+  if (![11,14].includes(customerDocument.length)) throw new Error('O pedido precisa de CPF ou CNPJ do cliente para a NF-e.');
+  const {items,revision} = invoiceShipmentItems(order.shipment);
+  return {...sale,items,total:items.reduce((sum,item)=>sum+item.total,0),
+    orderShipment:{id:order.id,revision}};
 }
 
 $('orderNotesSalesMore').addEventListener('click',()=>void loadOrderNotesForSales(true));
@@ -4486,15 +4522,17 @@ $('orderNotesSalesRows').addEventListener('click',async event=>{
     showOrderDetail(order,'note');
     return;
   }
-  const note = order.note_snapshot || order;
   button.disabled = true;
   const status = $('orderNotesSalesStatus');
   status.textContent = '';
   try {
-    const customer = note.buyer_snapshot || order.buyer_snapshot || await customerForOrderPdf(order);
-    const documentNumber = customer?.document || note.document || order.document;
+    const [current] = await orderRequest({id:'eq.'+order.id,select:orderWithShipment});
+    if (!current) throw new Error('O pedido não está disponível.');
+    const note = current.note_snapshot || current;
+    const customer = note.buyer_snapshot || current.buyer_snapshot || await customerForOrderPdf(current);
+    const documentNumber = customer?.document || note.document || current.document;
     if (activeSession!==session || !button.isConnected || $('sales').hidden) return;
-    showSaleInvoice(orderNoteSale(order,documentNumber,customer));
+    showSaleInvoice(orderNoteSale(current,documentNumber,customer));
   } catch (error) {
     if (activeSession===session && button.isConnected) status.textContent = error.message;
   } finally {
@@ -4554,6 +4592,7 @@ function enterApplication(session) {
   expirationTimer = setTimeout(endAdminSession,Math.max(0,session.expiresAt-Date.now()));
   loginForm.reset();
   loginScreen.hidden = true;
+  orderElement('orderSections').hidden = !canManageShipments();
   if (session.role==='admin') {
     startOvino();
     document.getElementById('ovinoApp').hidden = false;
@@ -4689,6 +4728,7 @@ const orderWeightLabel = item => hasPackageWeight(item?.unit) && Number(item.qty
 const orderItemQuantity = item => orderQty.format(item.qty)+' '+item.unit+
   (orderWeightLabel(item)!=='—' ? ' · '+orderWeightLabel(item)+' kg' : '');
 const orderDate = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Cuiaba'});
+const salesOrderIssueDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Cuiaba'});
 const orderEsc = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const orderDay = value => value ? value.split('-').reverse().join('/') : '—';
 const orderNumber = (order,prefix='PV') => prefix+'-'+String(order.number).padStart(5,'0');
@@ -4742,12 +4782,184 @@ async function orderRequest(query,{method='GET',body,resource='ovino_sales_order
       const existing = await orderRequest({id:'eq.'+body.id});
       if (existing.length===1) return existing;
     }
+    if (resource==='ovino_order_shipments' && error.code==='23505') throw new Error('Já existe um embarque para este pedido. Feche e reabra para conferir os dados.');
     if (resource==='ovino_payment_terms' && error.code==='23505') throw new Error('Já existe uma condição de pagamento com esse nome.');
     if (resource==='ovino_products' && error.code==='23505') throw new Error('O código ou a descrição já está no cadastro de produtos.');
     if (resource==='ovino_buyers' && error.code==='23505') throw new Error('Este documento já consta em outro cadastro.');
     throw new Error(error.code==='22023' ? error.message : 'Não foi possível concluir a operação. Tente novamente.');
   }
   return prefer.includes('return=minimal') || response.status===204 ? [] : response.json();
+}
+
+const shipmentForm = orderElement('shipmentForm');
+const shipmentDialog = orderElement('shipmentDialog');
+const shipmentItems = orderElement('shipmentItemRows');
+const shipmentResource = 'ovino_order_shipments';
+const shipmentSelect = 'order_id,shipped_on,items,weights_kg,total_kg,revision';
+const orderWithShipment = '*,shipment:ovino_order_shipments('+shipmentSelect+')';
+let shipmentOrders = [];
+let shipmentLoadId = 0;
+let editingShipment;
+let savingShipment = false;
+
+function canManageShipments() {
+  return ['admin','employee'].includes(activeSession?.role);
+}
+
+function openOrderSection(showShipments = !orderElement('orderShipments').hidden) {
+  showShipments = showShipments && canManageShipments();
+  orderElement('ordersLedger').hidden = showShipments;
+  orderElement('orderShipments').hidden = !showShipments;
+  orderElement('showOrdersList').setAttribute('aria-pressed',String(!showShipments));
+  orderElement('showShipments').setAttribute('aria-pressed',String(showShipments));
+  if (showShipments) void loadShipments();
+  else void loadOrders();
+}
+
+function renderShipments() {
+  orderElement('shipmentRows').innerHTML = shipmentOrders.map(order=>{
+    const shipment = order.shipment;
+    return '<tr><td><strong>'+orderNumber(order)+'</strong></td><td>'+orderEsc(order.buyer)+
+      '</td><td>'+orderDay(order.delivery)+'</td><td>'+orderDay(shipment?.shipped_on)+
+      '</td><td class="num">'+(shipment ? orderQty.format(shipment.total_kg) : '—')+
+      '</td><td><div class="order-actions"><button type="button" data-shipment-order="'+orderEsc(order.id)+'">'+
+      (shipment?'Editar embarque':'Lançar embarque')+'</button></div></td></tr>';
+  }).join('');
+}
+
+async function loadShipments(append=false) {
+  if (!canManageShipments() || (append && !shipmentOrders.length)) return;
+  const session = activeSession;
+  const request = ++shipmentLoadId;
+  const status = orderElement('shipmentsStatus');
+  const more = orderElement('shipmentsMore');
+  status.textContent = 'Carregando pedidos…';
+  more.disabled = true;
+  try {
+    const query = {...orderListQuery('ativos',orderPageSize+1),select:orderWithShipment};
+    if (append) query.number = 'lt.'+shipmentOrders.at(-1).number;
+    const orders = await orderRequest(query);
+    if (request!==shipmentLoadId || activeSession!==session) return;
+    shipmentOrders = [...(append ? shipmentOrders : []),...orders.slice(0,orderPageSize)];
+    renderShipments();
+    orderElement('shipmentsMoreBar').hidden = orders.length<=orderPageSize;
+    status.textContent = shipmentOrders.length ? '' : 'Nenhum pedido ativo para embarque.';
+  } catch (error) {
+    if (request===shipmentLoadId && activeSession===session) status.textContent = error.message;
+  } finally {
+    if (request===shipmentLoadId) more.disabled = false;
+  }
+}
+
+function shipmentWeight(input) {
+  const raw = input.value.trim();
+  return /^[0-9]{1,6}(?:[,.][0-9]{1,3})?$/.test(raw) ? Number(raw.replace(',','.')) : NaN;
+}
+
+function updateShipmentTotal() {
+  const grams = Array.from(shipmentItems.querySelectorAll('input')).reduce((total,input)=>
+    total + Math.round((shipmentWeight(input) || 0)*1000),0);
+  orderElement('shipmentTotal').textContent = orderQty.format(grams/1000)+' kg';
+}
+
+function openShipment(order) {
+  const shipment = order.shipment;
+  const items = shipment?.items || order.items;
+  editingShipment = order;
+  shipmentForm.elements.shipped_on.value = shipment?.shipped_on || salesOrderIssueDate.format(new Date());
+  orderElement('shipmentTitle').textContent = (shipment?'Editar embarque':'Lançar embarque')+' · '+orderNumber(order);
+  orderElement('shipmentBuyer').textContent = order.buyer;
+  orderElement('shipmentError').textContent = '';
+  shipmentItems.innerHTML = items.map((item,index)=>{
+    const planned = orderWeightInKg(item);
+    const weight = shipment?.weights_kg[index];
+    const label = orderEsc('Peso real em kg do item '+(index+1)+' · '+item.product);
+    return '<tr><th scope="row">'+orderEsc(item.product)+'</th><td class="num">'+
+      orderQty.format(item.qty)+' '+orderEsc(item.unit)+'</td><td class="num">'+
+      (planned===null?'—':orderQty.format(planned))+
+      '</td><td class="num"><input class="shipment-weight" required inputmode="decimal" maxlength="10" aria-label="'+
+      label+'" value="'+(weight===undefined?'':String(weight).replace('.',','))+'"></td></tr>';
+  }).join('');
+  updateShipmentTotal();
+  shipmentDialog.showModal();
+}
+
+orderElement('showOrdersList').addEventListener('click',()=>openOrderSection(false));
+orderElement('showShipments').addEventListener('click',()=>openOrderSection(true));
+orderElement('refreshShipments').addEventListener('click',()=>void loadShipments());
+orderElement('shipmentsMore').addEventListener('click',()=>void loadShipments(true));
+orderElement('shipmentRows').addEventListener('click',event=>{
+  const button = event.target.closest('[data-shipment-order]');
+  const order = shipmentOrders.find(item=>item.id===button?.dataset.shipmentOrder);
+  if (order && canManageShipments()) openShipment(order);
+});
+shipmentItems.addEventListener('input',updateShipmentTotal);
+shipmentDialog.addEventListener('cancel',event=>{if (savingShipment) event.preventDefault();});
+for (const id of ['closeShipment','cancelShipment']) orderElement(id).addEventListener('click',()=>{
+  if (!savingShipment) shipmentDialog.close();
+});
+
+shipmentForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (savingShipment || !canManageShipments() || !editingShipment) return;
+  const session = activeSession;
+  const order = editingShipment;
+  const status = orderElement('shipmentError');
+  const inputs = Array.from(shipmentItems.querySelectorAll('input'));
+  const weights = inputs.map(shipmentWeight);
+  const invalid = weights.findIndex(weight=>!Number.isFinite(weight));
+  if (invalid!==-1 || !weights.some(weight=>weight>0)) {
+    status.textContent = invalid!==-1 ? 'Informe um peso válido, com até três casas decimais.' :
+      'O peso total carregado precisa ser maior que zero.';
+    inputs[invalid===-1?0:invalid]?.focus();
+    return;
+  }
+
+  const body = {shipped_on:shipmentForm.elements.shipped_on.value,weights_kg:weights};
+  const controls = Array.from(shipmentDialog.querySelectorAll('button,input'));
+  savingShipment = true;
+  controls.forEach(control=>{control.disabled = true;});
+  status.textContent = '';
+  try {
+    const shipment = order.shipment;
+    const query = shipment ? {order_id:'eq.'+order.id,revision:'eq.'+shipment.revision} : {};
+    if (!shipment) Object.assign(body,{order_id:order.id,order_revision:order.revision});
+    const [saved] = await orderRequest(query,{method:shipment?'PATCH':'POST',resource:shipmentResource,body});
+    if (activeSession!==session) return;
+    if (!saved) throw new Error('O embarque mudou. Feche e reabra o lançamento para conferir os dados.');
+    shipmentOrders = shipmentOrders.map(item=>item.id===order.id ? {...item,shipment:saved} : item);
+    renderShipments();
+    shipmentDialog.close();
+    orderElement('shipmentsStatus').textContent = 'Embarque do pedido '+orderNumber(order)+' salvo.';
+    orderElement('shipmentRows').querySelector('[data-shipment-order="'+order.id+'"]')?.focus();
+  } catch (error) {
+    if (activeSession===session) {
+      status.textContent = error.message;
+      void loadShipments();
+    }
+  } finally {
+    savingShipment = false;
+    controls.forEach(control=>{control.disabled = false;});
+  }
+});
+
+function invoiceShipmentItems(shipment) {
+  const items = shipment.items.flatMap((item,index)=>{
+    const kg = Number(shipment.weights_kg[index]);
+    if (kg===0) return [];
+    const kgPerPackage = packageWeight(item) || Number(item.qty_kg)/Number(item.qty);
+    const pricePerKg = Number(item.price_per_kg ?? (item.unit==='kg' ? item.price : Number(item.price)/kgPerPackage));
+    const price = Math.round(pricePerKg*100);
+    return [{
+      product:item.product,product_id:item.product_id,code:item.code,ncm:item.ncm,
+      weight:Math.round(kg*1000),price,total:orderLineCents(kg,price/100)
+    }];
+  });
+  if (!items.length || items.some(item=>![item.weight,item.price,item.total].every(Number.isSafeInteger) ||
+    item.weight<=0 || item.price<=0 || item.total<=0)) {
+    throw new Error('Confira os pesos e o preço por kg dos produtos carregados. Um item antigo sem preço por kg precisa de um peso por caixa ou unidade.');
+  }
+  return {items,revision:shipment.revision};
 }
 
 function orderSheetTotals(orders) {
@@ -7637,7 +7849,7 @@ function showRepresentativeView(view) {
   for (const button of document.querySelectorAll('[data-representative-view]')) {
     button.setAttribute('aria-current',String(button.dataset.representativeView===view));
   }
-  if (view==='orders') void loadOrders();
+  if (view==='orders') openOrderSection();
   if (view==='sales') void loadRepresentativeSales();
   if (view==='clients') void loadRepresentativeClients();
   if (view==='products') void refreshProductCatalog().catch(()=>{});
