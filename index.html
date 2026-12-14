@@ -597,7 +597,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" data-view="products">Produtos</button>
 <button type="button" data-view="orders">Pedidos de venda</button>
 <button type="button" data-view="sales">Vendas</button>
-<button type="button" data-view="representatives">Base de Acessos</button>
+<button type="button" data-view="representatives">Representantes</button>
+<button type="button" data-view="companyAccesses">Acessos</button>
 <button type="button" data-view="expenses">Despesas</button>
 </nav><div class="local">Registros salvos neste navegador.</div>
 </aside>
@@ -744,14 +745,19 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 </section>
 <section id="representatives" class="panel" hidden aria-labelledby="representativesTitle">
-<div class="panelhead order-toolbar"><h2 id="representativesTitle">Acessos cadastrados</h2><button type="button" id="newRepresentative" class="primary">+ Novo acesso</button></div>
+<div class="panelhead order-toolbar"><h2 id="representativesTitle">Representantes</h2><button type="button" id="newRepresentative" class="primary">+ Novo representante</button></div>
 <p id="representativesStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Empresa</th><th>Nome do representante</th><th>Login</th><th>E-mail de contato</th><th>Telefone / WhatsApp</th><th>Cadastro</th></tr></thead><tbody id="representativesRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Nome</th><th>Perfil</th><th>E-mail de acesso</th><th>Cadastro</th></tr></thead><tbody id="representativesRows"></tbody></table></div>
+</section>
+<section id="companyAccesses" class="panel" hidden aria-labelledby="companyAccessesTitle">
+<div class="panelhead order-toolbar"><h2 id="companyAccessesTitle">Acessos cadastrados</h2><button type="button" id="newCompanyAccess" class="primary">+ Novo acesso</button></div>
+<p id="companyAccessesStatus" class="order-message" role="status"></p>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Empresa</th><th>Login</th><th>E-mail</th><th>Contato</th><th>Senha</th></tr></thead><tbody id="companyAccessesRows"></tbody></table></div>
 </section>
 </div></main></div>
 <section class="shell" id="representativeApp" hidden>
 <aside class="sidebar">
-<div class="brand frigovino-brand"><img class="frigovino-logo" alt="FrigOvino — Cordeiro Premium" width="587" height="448"><small>Portal do representante</small></div>
+<div class="brand frigovino-brand"><img class="frigovino-logo" alt="FrigOvino — Cordeiro Premium" width="587" height="448"><small id="restrictedPortalBrand">Portal do representante</small></div>
 <nav aria-label="Navegação principal">
 <button type="button" data-representative-view="orders" aria-current="true">Pedidos de venda</button>
 <button type="button" data-representative-view="sales" aria-current="false">Vendas</button>
@@ -759,7 +765,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" data-representative-view="products" aria-current="false">Produtos</button>
 </nav>
 </aside>
-<main class="main"><div class="top"><span>Portal do representante</span><button id="representativeLogout" class="redirect" type="button">Sair</button></div>
+<main class="main"><div class="top"><span id="restrictedPortalTitle">Portal do representante</span><button id="representativeLogout" class="redirect" type="button">Sair</button></div>
 <div class="body"><div class="heading"><div><h1 id="representativePageTitle">Pedidos de venda</h1><p id="representativePageDescription">Emita pedidos e acompanhe a situação dos seus registros.</p></div></div><div id="representativeOrders"></div>
 <section id="representativeSales" class="panel order-panel" aria-labelledby="representativeSalesTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="representativeSalesTitle">Notas de venda</h2><button type="button" id="refreshRepresentativeSales">Atualizar</button></div>
@@ -775,18 +781,35 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 </div></main>
 </section>
+<dialog id="companyAccessDialog" class="wide" aria-labelledby="companyAccessTitle">
+<div class="dialoghead"><h2 id="companyAccessTitle">Novo acesso</h2><button type="button" id="closeCompanyAccess" aria-label="Fechar cadastro de acesso">✕</button></div>
+<form id="companyAccessForm">
+<div class="order-fields">
+<label class="field">Empresa<input name="company_name" required maxlength="160" autocomplete="organization"></label>
+<label class="field">Login<input name="login_name" required maxlength="254" autocomplete="off"></label>
+<label class="field">Senha<input name="access_password" type="password" required maxlength="1024" autocomplete="new-password"></label>
+<label class="field">E-mail<input name="contact_email" type="email" required maxlength="254" autocomplete="email"></label>
+<label class="field">Contato<input name="contact_name" required maxlength="160"></label>
+</div>
+<p class="error" id="companyAccessError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelCompanyAccess">Cancelar</button><button type="submit" class="primary" id="saveCompanyAccess">Salvar acesso</button></div>
+</form>
+</dialog>
+<dialog id="companyPasswordDialog" aria-labelledby="companyPasswordTitle">
+<div class="dialoghead"><h2 id="companyPasswordTitle">Senha do acesso</h2><button type="button" id="closeCompanyPassword" aria-label="Fechar senha do acesso">✕</button></div>
+<p id="companyPasswordStatus" role="status"></p>
+<label class="field" id="companyPasswordField" hidden>Senha<input id="companyPassword" readonly autocomplete="off"></label>
+</dialog>
 <dialog id="representativeFormDialog" class="wide" aria-labelledby="representativeFormTitle">
-<div class="dialoghead"><h2 id="representativeFormTitle">Novo acesso</h2><button type="button" id="closeRepresentativeForm" aria-label="Fechar cadastro de acesso">✕</button></div>
+<div class="dialoghead"><h2 id="representativeFormTitle">Novo representante</h2><button type="button" id="closeRepresentativeForm" aria-label="Fechar cadastro de representante">✕</button></div>
 <form id="representativeForm">
 <div class="order-fields">
-<label class="field">Empresa<input name="company" required maxlength="160" autocomplete="organization"></label>
-<label class="field">Nome do representante<input name="name" required maxlength="120" autocomplete="name"></label>
-<label class="field">Login (e-mail de acesso)<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+<label class="field">Nome<input name="name" required maxlength="120" autocomplete="off"></label>
+<label class="field">Perfil<select name="role"><option value="representative">Representante</option><option value="employee">Funcionário</option></select></label>
+<label class="field">E-mail de acesso<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
 <label class="field">Senha inicial<input name="password" type="password" minlength="12" maxlength="72" required autocomplete="new-password" aria-describedby="representativePasswordHelp"><small id="representativePasswordHelp">Use pelo menos 12 caracteres.</small></label>
-<label class="field">E-mail de contato<input name="contactEmail" type="email" required maxlength="254" autocomplete="email"></label>
-<label class="field">Telefone / WhatsApp<input name="contact" type="tel" required maxlength="60" autocomplete="tel"></label>
 </div>
-<p class="formnote">Perfil de representante comercial.</p>
+<p class="formnote" id="representativeRoleHelp">O representante cadastra e acompanha seus próprios pedidos.</p>
 <p class="error" id="representativeFormError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelRepresentativeForm">Cancelar</button><button type="submit" class="primary" id="saveRepresentative">Criar acesso</button></div>
 </form>
@@ -4060,11 +4083,11 @@ for (const [section,[,button]] of Object.entries(registrySections)) {
 }
 function showView(view) {
   const activeSection = view==='products'?'productsRegistry':view;
-  for (const section of ['stock','purchase','cadastros','productsRegistry','sales','expenses','orders','representatives']) $(section).hidden = section!==activeSection;
+  for (const section of ['stock','purchase','cadastros','productsRegistry','sales','expenses','orders','representatives','companyAccesses']) $(section).hidden = section!==activeSection;
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
   $('newRegistry').hidden = view!=='cadastros' || $('peopleRegistry').hidden;
-  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',products:'Produtos',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Base de Acessos'}[view];
+  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',products:'Produtos',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Cadastro de Representantes',companyAccesses:'Base de Acessos'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
@@ -4072,7 +4095,8 @@ function showView(view) {
     products:'Cadastre produtos e mantenha o catálogo de vendas atualizado.',
     orders:'Acompanhe os pedidos de todos os representantes e gere as notas de venda.',
     sales:'Contas a receber e histórico de vendas.',
-    representatives:'Cadastre empresas e os acessos de seus representantes comerciais.',
+    representatives:'Cadastre os representantes comerciais do FrigOvino.',
+    companyAccesses:'Consulte e cadastre os acessos das empresas.',
     expenses:'Registre notas de despesas e consulte os valores por período.'
   }[view];
   if (view==='sales') {
@@ -4085,6 +4109,7 @@ function showView(view) {
   if (view==='orders') void loadOrders();
   if (view==='expenses' && !$('expenseLedger').hidden) renderExpenses();
   if (view==='representatives') void loadRepresentativeAccesses();
+  if (view==='companyAccesses') void loadCompanyAccesses();
   for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-current',String(button.dataset.view===view));
 }
 document.addEventListener('click',event=>{
@@ -4513,6 +4538,7 @@ async function verifyAccountRole(session) {
   const account = await response.json();
   session.userId = account.id;
   if (account.app_metadata?.frigorifico_admin===true) return 'admin';
+  if (account.app_metadata?.frigorifico_funcionario===true) return 'employee';
   if (account.app_metadata?.frigorifico_representante===true) return 'representative';
   return null;
 }
@@ -4532,17 +4558,28 @@ function enterApplication(session) {
     startOvino();
     document.getElementById('ovinoApp').hidden = false;
   } else {
+    const employee = session.role==='employee';
     const orders = document.getElementById('orders');
     document.getElementById('representativeOrders').append(orders);
     document.getElementById('representativeClients').after(document.getElementById('productsRegistry'));
     document.getElementById('newCatalogProduct').hidden = true;
     document.getElementById('catalogProductActionsHeading').hidden = true;
     document.getElementById('ovinoApp').remove();
-    initRepresentativeRegistry();
+    if (employee) {
+      document.getElementById('restrictedPortalBrand').textContent = 'Portal do funcionário';
+      document.getElementById('restrictedPortalTitle').textContent = 'Portal do funcionário';
+      document.getElementById('newSalesOrder').hidden = true;
+      document.getElementById('ordersStatusFilter').value = 'todos';
+      for (const button of document.querySelectorAll('[data-representative-view]:not([data-representative-view="orders"])')) {
+        button.hidden = true;
+      }
+    } else {
+      initRepresentativeRegistry();
+    }
     document.getElementById('registerProductFromOrder').hidden = true;
     document.getElementById('newPaymentFromOrder').hidden = true;
     document.getElementById('representativeApp').hidden = false;
-    showRepresentativeView(location.hash==='#produtos'?'products':'orders');
+    showRepresentativeView(!employee && location.hash==='#produtos'?'products':'orders');
     window.addEventListener('hashchange',()=>{
       if (location.hash==='#produtos') showRepresentativeView('products');
       if (location.hash==='#pedidos') showRepresentativeView('orders');
@@ -4585,7 +4622,7 @@ loginForm.addEventListener('submit',async event=>{
     const session = {token:result.access_token,expiresAt:Date.now()+result.expires_in*1000};
     if (session.token && Number.isFinite(session.expiresAt)) session.role = await verifyAccountRole(session);
     if (!session.role) {
-      loginStatus.textContent = 'A conta precisa de acesso de administrador ou representante para entrar.';
+      loginStatus.textContent = 'A conta precisa de um perfil de acesso ao FrigOvino.';
       return;
     }
     enterApplication(session);
@@ -4752,9 +4789,10 @@ function orderWeightInKg(item) {
 
 function renderOrders() {
   const admin = activeSession.role==='admin';
+  const showOwner = admin || activeSession.role==='employee';
   const list = orderElement('ordersList');
-  orderElement('ordersOwnerHeading').hidden = !admin;
-  orderElement('ordersTotalsLabel').colSpan = admin?4:3;
+  orderElement('ordersOwnerHeading').hidden = !showOwner;
+  orderElement('ordersTotalsLabel').colSpan = showOwner?4:3;
   const selectedStatus = orderElement('ordersStatusFilter').value;
   const visibleOrders = loadedOrders.filter(order=>orderMatchesStatus(order,selectedStatus));
   list.innerHTML = visibleOrders.map((order,index)=>{
@@ -4763,7 +4801,7 @@ function renderOrders() {
     const shade = index%2?' class="sheet-alternate"':'';
     const identity = '<td'+span+'><strong>'+orderNumber(order)+
       '</strong><small>'+orderDate.format(new Date(order.created_at))+'</small></td><td'+span+'><strong>'+
-      orderEsc(order.buyer)+'</strong></td>'+(admin ?
+      orderEsc(order.buyer)+'</strong></td>'+(showOwner ?
         '<td'+span+' class="sheet-owner">'+orderEsc(order.representative || '—')+'</td>' : '');
     const actions = '<td'+span+' class="sheet-date">'+orderDay(order.delivery)+'</td>'+
       '<td'+span+' class="num"><strong>'+orderMoney.format(order.total)+'</strong></td>'+
@@ -4883,7 +4921,7 @@ function disableOrderForm(disabled) {
 
 async function saveSalesOrder(event) {
   event.preventDefault();
-  if (savingOrder) return;
+  if (!activeSession || activeSession.role==='employee' || savingOrder) return;
   const message = orderElement('salesOrderError');
   const values = new FormData(orderForm);
   const body = Object.fromEntries(['address','payment_id','delivery','notes'].map(name=>[name,values.get(name).trim()]));
@@ -4985,6 +5023,7 @@ function showOrderDetail(order,documentType) {
     (order.notes?'<h3>Observações</h3><p class="order-notes">'+orderEsc(order.notes)+'</p>':'')+
     (note?'<p>Documento comercial sem valor fiscal.</p>':'');
   orderElement('editOrderFromDetail').hidden = note || !canEditOrder(order);
+  orderElement('sendOrderEmail').hidden = activeSession.role==='employee';
   orderElement('issueSalesNote').hidden = activeSession.role!=='admin' || note || Boolean(order.issued_at || order.cancelled_at);
   if (!detailDialog.open) detailDialog.showModal();
 }
@@ -5043,7 +5082,7 @@ function customerPdfFacts(order,customer) {
 const orderBuyerPdfFields = 'name,document,phone,email,details';
 async function customerForOrderPdf(order) {
   if (order.buyer_snapshot) return order.buyer_snapshot;
-  if (!order.buyer_id) return null;
+  if (!order.buyer_id || activeSession?.role==='employee') return null;
   const [customer] = await buyerRequest({id:'eq.'+order.buyer_id,select:orderBuyerPdfFields});
   return customer || null;
 }
@@ -5642,7 +5681,7 @@ orderElement('downloadOrderPdf').addEventListener('click',async event=>{
   }
 });
 orderElement('sendOrderEmail').addEventListener('click',async event=>{
-  if (!activeSession || !selectedOrder) return;
+  if (!activeSession || activeSession.role==='employee' || !selectedOrder) return;
   const button = event.currentTarget;
   const doc = currentOrderDocument();
   const status = orderElement('orderDetailError');
@@ -5741,6 +5780,7 @@ orderElement('orderCancellationForm').addEventListener('submit',async event=>{
   }
 });
 orderElement('newSalesOrder').addEventListener('click',()=>{
+  if (!activeSession || activeSession.role==='employee') return;
   prepareOrderForm();
   orderElement('saveSalesOrder').disabled = false;
   pendingOrderId = crypto.randomUUID();
@@ -5780,7 +5820,7 @@ orderElement('downloadOrdersReport').addEventListener('click',async event=>{
       message.textContent = 'Nenhum pedido para exportar com o filtro selecionado.';
       return;
     }
-    const pdf = ordersReportPdf(orders,status,session.role==='admin');
+    const pdf = ordersReportPdf(orders,status,session.role!=='representative');
     saveOrderFile(pdf,'FrigOvino - Relatório de pedidos - '+status+'.pdf','application/pdf');
     message.textContent = '';
   } catch (error) {
@@ -7422,7 +7462,7 @@ async function representativeAccessRequest(body) {
     body:body ? JSON.stringify(body) : undefined
   });
   const result = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(result.error || 'Não foi possível abrir a Base de Acessos.');
+  if (!response.ok) throw new Error(result.error || 'Não foi possível acessar o cadastro de representantes.');
   return result;
 }
 
@@ -7430,24 +7470,33 @@ async function loadRepresentativeAccesses() {
   if (activeSession?.role!=='admin') return;
   const loadId = ++representativesLoadId;
   const status = orderElement('representativesStatus');
-  status.textContent = 'Carregando acessos…';
+  status.textContent = 'Carregando perfis…';
   try {
     const {representatives} = await representativeAccessRequest();
     if (loadId!==representativesLoadId) return;
     orderElement('representativesRows').innerHTML = representatives.map(user=>
-      '<tr><td><strong>'+orderEsc(user.company || '—')+'</strong></td><td>'+orderEsc(user.name || '—')+
-      '</td><td>'+orderEsc(user.email || '—')+'</td><td>'+orderEsc(user.contactEmail || '—')+
-      '</td><td>'+orderEsc(user.contact || '—')+'</td><td>'+
-      orderEsc(user.created_at?orderDate.format(new Date(user.created_at)):'—')+'</td></tr>').join('');
-    status.textContent = representatives.length?'':'Nenhum acesso cadastrado.';
+      '<tr><td><strong>'+orderEsc(user.name || '—')+'</strong></td><td>'+
+      (user.role==='employee'?'Funcionário':'Representante')+'</td><td>'+orderEsc(user.email)+
+      '</td><td>'+orderEsc(user.created_at?orderDate.format(new Date(user.created_at)):'—')+'</td></tr>').join('');
+    status.textContent = representatives.length?'':'Nenhum representante ou funcionário cadastrado.';
   } catch (error) {
     if (loadId===representativesLoadId) status.textContent = error.message;
   }
 }
 
+function updateRepresentativeRoleForm() {
+  const employee = representativeAccessForm.elements.role.value==='employee';
+  orderElement('representativeFormTitle').textContent = employee?'Novo funcionário':'Novo representante';
+  orderElement('representativeRoleHelp').textContent = employee
+    ? 'O funcionário pode consultar os pedidos de todos os representantes.'
+    : 'O representante cadastra e acompanha seus próprios pedidos.';
+}
+
+representativeAccessForm.elements.role.addEventListener('change',updateRepresentativeRoleForm);
 orderElement('newRepresentative').addEventListener('click',()=>{
   if (activeSession?.role!=='admin') return;
   representativeAccessForm.reset();
+  updateRepresentativeRoleForm();
   orderElement('representativeFormError').textContent = '';
   representativeAccessDialog.showModal();
 });
@@ -7476,8 +7525,105 @@ representativeAccessForm.addEventListener('submit',async event=>{
   }
 });
 
+const companyAccessForm = orderElement('companyAccessForm');
+const companyAccessDialog = orderElement('companyAccessDialog');
+const companyPasswordDialog = orderElement('companyPasswordDialog');
+const companyPasswordField = orderElement('companyPasswordField');
+const companyPasswordInput = orderElement('companyPassword');
+const companyPasswordStatus = orderElement('companyPasswordStatus');
+let companyAccessId;
+let companyAccessLoadId = 0;
+let savingCompanyAccess = false;
+let companyPasswordLoadId = 0;
+
+function companyAccessRequest(action,fields) {
+  return orderRequest({},{method:'POST',resource:'rpc/ovino_company_accesses',body:{action,...fields}});
+}
+
+async function loadCompanyAccesses() {
+  const session = activeSession;
+  if (session?.role!=='admin') return;
+  const loadId = ++companyAccessLoadId;
+  const status = orderElement('companyAccessesStatus');
+  const rows = orderElement('companyAccessesRows');
+  rows.replaceChildren();
+  status.textContent = 'Carregando acessos…';
+  try {
+    const entries = await companyAccessRequest('list');
+    if (activeSession!==session || loadId!==companyAccessLoadId) return;
+    rows.innerHTML = entries.map(entry=>
+      '<tr><td><strong>'+orderEsc(entry.company)+'</strong></td><td>'+orderEsc(entry.login)+
+      '</td><td>'+orderEsc(entry.email)+'</td><td>'+orderEsc(entry.contact)+
+      '</td><td><button type="button" class="redirect" data-company-access="'+orderEsc(entry.id)+
+      '">Ver senha</button></td></tr>').join('');
+    status.textContent = entries.length?'':'Nenhum acesso cadastrado.';
+  } catch (error) {
+    if (activeSession===session && loadId===companyAccessLoadId) status.textContent = error.message;
+  }
+}
+
+orderElement('newCompanyAccess').addEventListener('click',()=>{
+  if (activeSession?.role!=='admin') return;
+  companyAccessId = crypto.randomUUID();
+  companyAccessForm.reset();
+  orderElement('companyAccessError').textContent = '';
+  companyAccessDialog.showModal();
+});
+for (const id of ['closeCompanyAccess','cancelCompanyAccess']) orderElement(id).addEventListener('click',()=>{
+  if (!savingCompanyAccess) companyAccessDialog.close();
+});
+companyAccessDialog.addEventListener('cancel',event=>{if (savingCompanyAccess) event.preventDefault();});
+companyAccessDialog.addEventListener('close',()=>companyAccessForm.reset());
+companyAccessForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const session = activeSession;
+  if (session?.role!=='admin' || savingCompanyAccess) return;
+  const fields = Object.fromEntries(new FormData(companyAccessForm));
+  const submit = orderElement('saveCompanyAccess');
+  const error = orderElement('companyAccessError');
+  savingCompanyAccess = submit.disabled = true;
+  error.textContent = '';
+  try {
+    await companyAccessRequest('create',{entry_id:companyAccessId,...fields});
+    if (activeSession!==session) return;
+    companyAccessDialog.close();
+    void loadCompanyAccesses();
+  } catch (failure) {
+    if (activeSession===session) error.textContent = failure.message;
+  } finally {
+    savingCompanyAccess = submit.disabled = false;
+  }
+});
+
+orderElement('closeCompanyPassword').addEventListener('click',()=>companyPasswordDialog.close());
+companyPasswordDialog.addEventListener('close',()=>{
+  companyPasswordLoadId++;
+  companyPasswordInput.value = '';
+  companyPasswordField.hidden = true;
+  companyPasswordStatus.textContent = '';
+});
+orderElement('companyAccessesRows').addEventListener('click',async event=>{
+  const button = event.target.closest('button[data-company-access]');
+  const session = activeSession;
+  if (!button || session?.role!=='admin' || companyPasswordDialog.open) return;
+  const loadId = ++companyPasswordLoadId;
+  companyPasswordStatus.textContent = 'Carregando senha…';
+  companyPasswordDialog.showModal();
+  try {
+    const {password} = await companyAccessRequest('password',{entry_id:button.dataset.companyAccess});
+    if (loadId!==companyPasswordLoadId || activeSession!==session || !companyPasswordDialog.open) return;
+    companyPasswordInput.value = password;
+    companyPasswordField.hidden = false;
+    companyPasswordStatus.textContent = '';
+    companyPasswordInput.focus();
+  } catch (error) {
+    if (loadId===companyPasswordLoadId && activeSession===session) companyPasswordStatus.textContent = error.message;
+  }
+});
+
 function showRepresentativeView(view) {
-  if (activeSession?.role!=='representative') return;
+  const employee = activeSession?.role==='employee';
+  if (employee ? view!=='orders' : activeSession?.role!=='representative') return;
   const sections = {orders:['orders','Pedidos de venda','Emita pedidos e acompanhe a situação dos seus registros.'],
     sales:['representativeSales','Vendas','Consulte as notas de venda geradas a partir dos seus pedidos.'],
     clients:['representativeClients','Cadastros','Consulte e cadastre clientes.'],
@@ -7485,7 +7631,9 @@ function showRepresentativeView(view) {
   const [section,title,description] = sections[view];
   for (const [id] of Object.values(sections)) orderElement(id).hidden = id!==section;
   orderElement('representativePageTitle').textContent = title;
-  orderElement('representativePageDescription').textContent = description;
+  orderElement('representativePageDescription').textContent = employee
+    ? 'Consulte os pedidos de todos os representantes.'
+    : description;
   for (const button of document.querySelectorAll('[data-representative-view]')) {
     button.setAttribute('aria-current',String(button.dataset.representativeView===view));
   }
