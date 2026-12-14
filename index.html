@@ -310,9 +310,6 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .order-toolbar h2{margin:0}.order-message{padding:0 18px 10px}.order-message:empty{display:none}
 .order-table :is(th,td){padding:8px 12px;font-size:13px}.order-table td small{display:block;color:var(--muted)}
-.shipment-weight{width:8em;text-align:right}
-#shipmentDialog .order-table{min-width:450px}
-#shipmentRows .order-actions{margin:0}
 .order-table .order-actions{display:flex;gap:6px;flex-wrap:wrap}.order-actions button{padding:5px 8px;font-size:12px;white-space:nowrap}
 .order-fields,.order-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .order-full{grid-column:1/-1}.order-entry{min-width:645px}.order-entry th:first-child{width:38%}
@@ -478,6 +475,23 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .orders-sheet .sheet-kg{white-space:nowrap;font-variant-numeric:tabular-nums}
 .orders-sheet tfoot{position:sticky;bottom:0;z-index:1}
 .orders-sheet tfoot :is(th,td){background:#dcecf8;border-top:2px solid #98bdd7;color:#1c4d70;font-weight:750}
+.order-workspace{min-width:0}
+.order-sheet-tabs{display:flex;flex-wrap:wrap;align-items:end;gap:2px;padding:4px 8px 0;background:#edf2f6;border-bottom:1px solid #cdd8e1;border-radius:14px 14px 0 0}
+.order-sheet-tabs button{position:relative;margin-bottom:-1px;padding:5px 14px;border:1px solid transparent;border-radius:5px 5px 0 0;background:transparent;color:#385368;font-size:13px}
+.order-sheet-tabs button:hover{background:#e2eaf1}
+.order-sheet-tabs button[aria-pressed=true]{border-color:#cdd8e1;border-bottom-color:#fff;background:#fff;color:var(--green);box-shadow:inset 0 2px var(--green)}
+.order-sheet-tabs button:focus-visible{z-index:2;outline-offset:-3px}
+.order-workspace .panelhead{padding:6px 10px;gap:6px}
+.order-workspace .panelhead h2{font-size:15px}
+.order-workspace .panelhead .actions{gap:5px}
+.order-workspace .panelhead button,.order-workspace .footer button{padding:4px 8px;font-size:12px}
+.order-workspace .footer{padding:6px 10px}
+#orderShipments .orders-sheet{min-width:575px}
+#orderShipments tbody tr:nth-child(even) td{background:#f8fbfe}
+#shipmentDialog .tablewrap{max-height:50vh}
+#shipmentDialog .orders-sheet{min-width:390px}
+#shipmentDialog .orders-sheet :is(th,td){vertical-align:middle}
+.shipment-weight{width:7em;padding:3px 6px;border-radius:4px;text-align:right;font-variant-numeric:tabular-nums}
 #orderQuantityTotal span{display:block;white-space:nowrap}
 .order-status-filter{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;white-space:nowrap}
 .order-status-filter select{width:auto;padding:5px 8px;font-size:13px}
@@ -485,7 +499,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #supplierForm:has(select[name=registryRole] option[value=supplier]:checked) #downloadBlankCustomerPdf{display:none}
 @media(max-width:500px){#downloadBlankCustomerPdf{margin-right:0;flex-basis:100%}}
 #ovinoApp:has(#orders:not([hidden])) .heading{margin-bottom:14px}
-#ovinoApp #orders .orders-sheet{min-width:1040px}
+#ovinoApp #ordersLedger .orders-sheet{min-width:1040px}
 .orders-sheet .sheet-owner{max-width:220px;min-width:120px;overflow-wrap:anywhere}
 .orders-sheet .sheet-note-action{color:#174a37;border-color:#b5cfc1}
 .orders-sheet .sheet-cancel-action{color:#8b2924;border-color:#dfc2bf}
@@ -735,13 +749,13 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="footer"><button type="button" id="expenseEntriesMore" hidden>Carregar mais</button></div>
 </section>
 </section>
-<section id="orders" hidden>
-<div class="panelhead registry-switch" id="orderSections" role="group" aria-label="Seções de pedidos de venda" hidden>
+<section id="orders" class="panel order-workspace" hidden>
+<div class="order-sheet-tabs" id="orderSections" role="group" aria-label="Seções de pedidos de venda" hidden>
 <button type="button" id="showOrdersList" aria-controls="ordersLedger" aria-pressed="true">Pedidos</button>
 <button type="button" id="showShipments" aria-controls="orderShipments" aria-pressed="false">Embarque</button>
 </div>
-<section id="ordersLedger" class="panel order-panel">
-<div class="panelhead order-toolbar"><h2>Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Situação <select id="ordersStatusFilter"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<section id="ordersLedger" class="order-panel" aria-labelledby="ordersLedgerTitle">
+<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Situação <select id="ordersStatusFilter"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
 <thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col" class="num">Kg</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col" class="sheet-actions">Ações</th></tr></thead>
@@ -750,11 +764,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
-<section id="orderShipments" class="panel" aria-labelledby="shipmentsTitle" hidden>
+<section id="orderShipments" aria-labelledby="shipmentsTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="shipmentsTitle">Embarque</h2><button type="button" id="refreshShipments">Atualizar</button></div>
 <p id="shipmentsStatus" class="order-message" role="status"></p>
-<div class="tablewrap" tabindex="0" role="region" aria-labelledby="shipmentsTitle">
-<table class="order-table"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col" class="num">Peso real (kg)</th><th scope="col">Ação</th></tr></thead><tbody id="shipmentRows"></tbody></table>
+<div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-labelledby="shipmentsTitle">
+<table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="sheet-actions">Ação</th></tr></thead><tbody id="shipmentRows"></tbody></table>
 </div>
 <div class="footer" id="shipmentsMoreBar" hidden><button type="button" id="shipmentsMore">Carregar mais pedidos</button></div>
 </section>
@@ -836,7 +850,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label class="field">Data do embarque<input type="date" name="shipped_on" required></label>
 <p class="formnote">Informe o peso da balança que será usado na NF-e. Para um item que ficou fora do carregamento, informe 0.</p>
 <div class="tablewrap" tabindex="0" role="region" aria-label="Pesagem por produto">
-<table class="order-table"><thead><tr><th scope="col">Produto</th><th scope="col" class="num">Quantidade do pedido</th><th scope="col" class="num">Peso previsto (kg)</th><th scope="col" class="num">Peso real (kg)</th></tr></thead>
+<table class="order-table orders-sheet"><thead><tr><th scope="col">Produto</th><th scope="col" class="num">Quant. do pedido</th><th scope="col" class="num">Peso previsto (kg)</th><th scope="col" class="num">Peso real (kg)</th></tr></thead>
 <tbody id="shipmentItemRows"></tbody>
 <tfoot><tr><th scope="row" colspan="3">Total carregado</th><td class="num"><output id="shipmentTotal">0 kg</output></td></tr></tfoot>
 </table></div>
@@ -4822,7 +4836,7 @@ function renderShipments() {
     return '<tr><td><strong>'+orderNumber(order)+'</strong></td><td>'+orderEsc(order.buyer)+
       '</td><td>'+orderDay(order.delivery)+'</td><td>'+orderDay(shipment?.shipped_on)+
       '</td><td class="num">'+(shipment ? orderQty.format(shipment.total_kg) : '—')+
-      '</td><td><div class="order-actions"><button type="button" data-shipment-order="'+orderEsc(order.id)+'">'+
+      '</td><td class="sheet-actions"><div class="order-actions"><button type="button" data-shipment-order="'+orderEsc(order.id)+'">'+
       (shipment?'Editar embarque':'Lançar embarque')+'</button></div></td></tr>';
   }).join('');
 }
