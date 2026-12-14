@@ -486,7 +486,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-workspace .panelhead .actions{gap:5px}
 .order-workspace .panelhead button,.order-workspace .footer button{padding:4px 8px;font-size:12px}
 .order-workspace .footer{padding:6px 10px}
-#orderShipments .orders-sheet{min-width:575px}
+#orderShipments .orders-sheet{min-width:680px}
 #orderShipments tbody tr:nth-child(even) td{background:#f8fbfe}
 #shipmentDialog .tablewrap{max-height:50vh}
 #shipmentDialog .orders-sheet{min-width:390px}
@@ -768,7 +768,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="panelhead order-toolbar"><h2 id="shipmentsTitle">Embarque</h2><button type="button" id="refreshShipments">Atualizar</button></div>
 <p id="shipmentsStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-labelledby="shipmentsTitle">
-<table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="sheet-actions">Ação</th></tr></thead><tbody id="shipmentRows"></tbody></table>
+<table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th><th scope="col" class="sheet-actions">Ações</th></tr></thead><tbody id="shipmentRows"></tbody></table>
 </div>
 <div class="footer" id="shipmentsMoreBar" hidden><button type="button" id="shipmentsMore">Carregar mais pedidos</button></div>
 </section>
@@ -850,9 +850,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label class="field">Data do embarque<input type="date" name="shipped_on" required></label>
 <p class="formnote">Informe o peso da balança que será usado na NF-e. Para um item que ficou fora do carregamento, informe 0.</p>
 <div class="tablewrap" tabindex="0" role="region" aria-label="Pesagem por produto">
-<table class="order-table orders-sheet"><thead><tr><th scope="col">Produto</th><th scope="col" class="num">Quant. do pedido</th><th scope="col" class="num">Peso previsto (kg)</th><th scope="col" class="num">Peso real (kg)</th></tr></thead>
+<table class="order-table orders-sheet"><thead><tr><th scope="col">Produto</th><th scope="col" class="num">Quant. do pedido</th><th scope="col" class="num">Peso previsto (kg)</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th></tr></thead>
 <tbody id="shipmentItemRows"></tbody>
-<tfoot><tr><th scope="row" colspan="3">Total carregado</th><td class="num"><output id="shipmentTotal">0 kg</output></td></tr></tfoot>
+<tfoot><tr><th scope="row" colspan="3">Total carregado</th><td class="num"><output id="shipmentTotal">0 kg</output></td><td class="num"><output id="shipmentValue">—</output></td></tr></tfoot>
 </table></div>
 <p class="error" id="shipmentError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelShipment">Fechar</button><button class="primary" id="saveShipment" type="submit">Salvar embarque</button></div>
@@ -4520,8 +4520,8 @@ function orderNoteSale(order,documentNumber,customer) {
       items:[],total:null};
   }
   if (![11,14].includes(customerDocument.length)) throw new Error('O pedido precisa de CPF ou CNPJ do cliente para a NF-e.');
-  const {items,revision} = invoiceShipmentItems(order.shipment);
-  return {...sale,items,total:items.reduce((sum,item)=>sum+item.total,0),
+  const {items,total,revision} = invoiceShipmentItems(order.shipment);
+  return {...sale,items,total,
     orderShipment:{id:order.id,revision}};
 }
 
@@ -4833,11 +4833,18 @@ function openOrderSection(showShipments = !orderElement('orderShipments').hidden
 function renderShipments() {
   orderElement('shipmentRows').innerHTML = shipmentOrders.map(order=>{
     const shipment = order.shipment;
+    let total = '—';
+    if (shipment) {
+      try { total = orderMoney.format(invoiceShipmentItems(shipment).total/100); }
+      catch { total = 'Conferir preço'; }
+    }
     return '<tr><td><strong>'+orderNumber(order)+'</strong></td><td>'+orderEsc(order.buyer)+
       '</td><td>'+orderDay(order.delivery)+'</td><td>'+orderDay(shipment?.shipped_on)+
       '</td><td class="num">'+(shipment ? orderQty.format(shipment.total_kg) : '—')+
-      '</td><td class="sheet-actions"><div class="order-actions"><button type="button" data-shipment-order="'+orderEsc(order.id)+'">'+
-      (shipment?'Editar embarque':'Lançar embarque')+'</button></div></td></tr>';
+      '</td><td class="num"><strong>'+total+'</strong></td><td class="sheet-actions"><div class="order-actions">'+
+      '<button type="button" data-shipment-order="'+orderEsc(order.id)+'">'+(shipment?'Editar embarque':'Lançar embarque')+'</button>'+
+      (shipment?'<button type="button" data-shipment-pdf="'+orderEsc(order.id)+'" aria-label="PDF do embarque '+orderNumber(order)+'">PDF</button>':'')+
+      '</div></td></tr>';
   }).join('');
 }
 
@@ -4871,9 +4878,20 @@ function shipmentWeight(input) {
 }
 
 function updateShipmentTotal() {
-  const grams = Array.from(shipmentItems.querySelectorAll('input')).reduce((total,input)=>
-    total + Math.round((shipmentWeight(input) || 0)*1000),0);
+  const items = editingShipment.shipment?.items || editingShipment.items;
+  let grams = 0;
+  let cents = 0;
+  let incomplete = false;
+  Array.from(shipmentItems.rows).forEach((row,index)=>{
+    const kg = shipmentWeight(row.querySelector('input'));
+    const value = kg===0?0:shipmentLineValue(items[index],kg)?.total;
+    row.lastElementChild.textContent = value===undefined?'—':orderMoney.format(value/100);
+    if (Number.isFinite(kg)) grams += Math.round(kg*1000);
+    if (value===undefined) incomplete = true;
+    else cents += value;
+  });
   orderElement('shipmentTotal').textContent = orderQty.format(grams/1000)+' kg';
+  orderElement('shipmentValue').textContent = incomplete?'—':orderMoney.format(cents/100);
 }
 
 function openShipment(order) {
@@ -4892,7 +4910,7 @@ function openShipment(order) {
       orderQty.format(item.qty)+' '+orderEsc(item.unit)+'</td><td class="num">'+
       (planned===null?'—':orderQty.format(planned))+
       '</td><td class="num"><input class="shipment-weight" required inputmode="decimal" maxlength="10" aria-label="'+
-      label+'" value="'+(weight===undefined?'':String(weight).replace('.',','))+'"></td></tr>';
+      label+'" value="'+(weight===undefined?'':String(weight).replace('.',','))+'"></td><td class="num">—</td></tr>';
   }).join('');
   updateShipmentTotal();
   shipmentDialog.showModal();
@@ -4903,9 +4921,11 @@ orderElement('showShipments').addEventListener('click',()=>openOrderSection(true
 orderElement('refreshShipments').addEventListener('click',()=>void loadShipments());
 orderElement('shipmentsMore').addEventListener('click',()=>void loadShipments(true));
 orderElement('shipmentRows').addEventListener('click',event=>{
-  const button = event.target.closest('[data-shipment-order]');
-  const order = shipmentOrders.find(item=>item.id===button?.dataset.shipmentOrder);
-  if (order && canManageShipments()) openShipment(order);
+  const button = event.target.closest('[data-shipment-order],[data-shipment-pdf]');
+  const order = shipmentOrders.find(item=>item.id===(button?.dataset.shipmentOrder || button?.dataset.shipmentPdf));
+  if (!order || !canManageShipments()) return;
+  if (button.dataset.shipmentPdf) void downloadShipmentPdf(order,button);
+  else openShipment(order);
 });
 shipmentItems.addEventListener('input',updateShipmentTotal);
 shipmentDialog.addEventListener('cancel',event=>{if (savingShipment) event.preventDefault();});
@@ -4957,23 +4977,46 @@ shipmentForm.addEventListener('submit',async event=>{
   }
 });
 
+function shipmentLineValue(item,kg) {
+  const kgPerPackage = packageWeight(item) || Number(item.qty_kg)/Number(item.qty);
+  const pricePerKg = Number(item.price_per_kg ?? (item.unit==='kg' ? item.price : Number(item.price)/kgPerPackage));
+  const weight = Math.round(kg*1000);
+  const price = Math.round(pricePerKg*100);
+  const total = orderLineCents(kg,price/100);
+  if ([weight,price,total].every(value=>Number.isSafeInteger(value) && value>0)) return {weight,price,total};
+}
+
 function invoiceShipmentItems(shipment) {
   const items = shipment.items.flatMap((item,index)=>{
     const kg = Number(shipment.weights_kg[index]);
     if (kg===0) return [];
-    const kgPerPackage = packageWeight(item) || Number(item.qty_kg)/Number(item.qty);
-    const pricePerKg = Number(item.price_per_kg ?? (item.unit==='kg' ? item.price : Number(item.price)/kgPerPackage));
-    const price = Math.round(pricePerKg*100);
-    return [{
-      product:item.product,product_id:item.product_id,code:item.code,ncm:item.ncm,
-      weight:Math.round(kg*1000),price,total:orderLineCents(kg,price/100)
-    }];
+    const amounts = shipmentLineValue(item,kg);
+    if (!amounts) throw new Error('Confira os pesos e o preço por kg dos produtos carregados. Um item antigo sem preço por kg precisa de um peso por caixa ou unidade.');
+    return [{product:item.product,product_id:item.product_id,code:item.code,ncm:item.ncm,...amounts}];
   });
-  if (!items.length || items.some(item=>![item.weight,item.price,item.total].every(Number.isSafeInteger) ||
-    item.weight<=0 || item.price<=0 || item.total<=0)) {
-    throw new Error('Confira os pesos e o preço por kg dos produtos carregados. Um item antigo sem preço por kg precisa de um peso por caixa ou unidade.');
+  if (!items.length) throw new Error('Informe o peso real de pelo menos um produto.');
+  return {items,total:items.reduce((sum,item)=>sum+item.total,0),revision:shipment.revision};
+}
+
+async function downloadShipmentPdf(order,button) {
+  const session = activeSession;
+  const status = orderElement('shipmentsStatus');
+  button.disabled = true;
+  status.textContent = '';
+  try {
+    const [current] = await orderRequest({id:'eq.'+order.id,cancelled_at:'is.null',select:orderWithShipment});
+    if (activeSession!==session) return;
+    if (!current?.shipment) throw new Error('O embarque não está disponível. Atualize a lista de pedidos.');
+    const shipment = current.shipment;
+    const {items,total} = invoiceShipmentItems(shipment);
+    const document = {...current,items:items.map(item=>({...item,unit:'kg',qty:item.weight/1000,price:item.price/100})),total:total/100};
+    const pdf = orderPdfBytes(document,false,current.buyer_snapshot,shipment);
+    saveOrderFile(pdf,'Embarque-'+orderNumber(current)+'.pdf','application/pdf');
+  } catch (error) {
+    if (activeSession===session) status.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
-  return {items,revision:shipment.revision};
 }
 
 function orderSheetTotals(orders) {
@@ -5361,10 +5404,10 @@ function orderPdfWrap(value,width,size,font='body') {
   });
 }
 
-function orderPdfBytes(order,isNote,customer) {
+function orderPdfBytes(order,isNote,customer,shipment) {
   const code = orderNumber(order,isNote?'NV':'PV');
-  const title = isNote?'Nota de venda':order.cancelled_at?'Pedido cancelado':'Pedido de venda';
-  const issueDate = orderDate.format(new Date(isNote?order.issued_at:order.created_at));
+  const title = shipment?'Pedido de embarque':isNote?'Nota de venda':order.cancelled_at?'Pedido cancelado':'Pedido de venda';
+  const issueDate = shipment?orderDay(shipment.shipped_on):orderDate.format(new Date(isNote?order.issued_at:order.created_at));
   const left = 38;
   const right = 557;
   const width = right-left;
@@ -5390,7 +5433,7 @@ function orderPdfBytes(order,isNote,customer) {
       page.push('q 95 0 0 72.504 38 735 cm /Logo Do Q');
       text(title,151,775,{size:23,font:'bold',color:'brand'});
       text(code,151,751,{size:14,font:'bold',color:'muted'});
-      text('EMISSÃO',right,770,{size:8,font:'bold',color:'muted',align:'right'});
+      text(shipment?'EMBARQUE':'EMISSÃO',right,770,{size:8,font:'bold',color:'muted',align:'right'});
       text(issueDate,right,752,{size:12,font:'bold',align:'right'});
       rule(720,'gold');
       y = 705;
@@ -5461,8 +5504,8 @@ function orderPdfBytes(order,isNote,customer) {
     {label:'Preço (R$)',x:left+400,end:left+455},{label:'Subtotal',x:left+460,end:right-8}
   ] : [
     {label:'Código',x:left+8},{label:'Produto / descrição',x:left+68},
-    {label:'Un.',x:left+285},{label:'Qtd.',x:left+333,end:left+363},
-    {label:'Preço (R$)',x:left+369,end:left+438},{label:'Subtotal',x:left+446,end:right-8}
+    {label:'Un.',x:left+285},{label:shipment?'Peso real (kg)':'Qtd.',x:left+305,end:left+363},
+    {label:shipment?'Preço/kg (R$)':'Preço (R$)',x:left+369,end:left+438},{label:shipment?'Total real (R$)':'Subtotal',x:left+446,end:right-8}
   ];
   function tableHeader() {
     if (y<bottom+65) addPage();
@@ -5496,10 +5539,14 @@ function orderPdfBytes(order,isNote,customer) {
     y -= height;
     rule(y);
   }
-  if (y<bottom+53) addPage();
+  if (y<bottom+(shipment?70:53)) addPage();
   y -= 11;
+  if (shipment) {
+    text('PESO REAL CARREGADO',left,y-10,{size:9,font:'bold',color:'brand'});
+    text(orderQty.format(shipment.total_kg)+' kg',left,y-27,{size:13,font:'bold'});
+  }
   rect(right-203,y,203,36,'light');
-  text('TOTAL DO '+(isNote?'DOCUMENTO':'PEDIDO'),right-192,y-22,{size:9,font:'bold',color:'brand'});
+  text(shipment?'TOTAL REAL':('TOTAL DO '+(isNote?'DOCUMENTO':'PEDIDO')),right-192,y-22,{size:9,font:'bold',color:'brand'});
   text(orderMoney.format(order.total),right-11,y-23,{size:15,font:'bold',color:'brand',align:'right',max:104});
   y -= 50;
   if (order.notes) {
@@ -5514,7 +5561,7 @@ function orderPdfBytes(order,isNote,customer) {
   for (const [index,commands] of pages.entries()) {
     page = commands;
     rule(41);
-    text(isNote?'FrigOvino · Documento comercial sem valor fiscal':'FrigOvino · Pedido de venda',left,27,{size:8,color:'muted'});
+    text(shipment?'FrigOvino · Pedido de embarque sem valor fiscal':isNote?'FrigOvino · Documento comercial sem valor fiscal':'FrigOvino · Pedido de venda',left,27,{size:8,color:'muted'});
     text((index+1)+' / '+pages.length,right,27,{size:8,color:'muted',align:'right'});
   }
   return frigovinoPdfBytes(pages);
