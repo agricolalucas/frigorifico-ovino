@@ -589,9 +589,22 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
   #saleInvoiceHomologationForm [data-fiscal-editor],#saleInvoiceHomologationForm :is(.fields,.fiscalTaxFields),#saleInvoiceHomologationForm :is([data-fiscal-group="main"],[data-fiscal-group="item"])>.fields{grid-template-columns:minmax(0,1fr)}
   #saleInvoiceHomologationForm .field :is(input,select){font-size:16px;min-height:32px}
 }
+.scale-panel{max-width:740px}.scale-form,.scale-public-body{padding:0 18px 18px}.scale-reading{display:grid;gap:4px;padding:12px 16px;margin:10px 0;background:#edf5ee;border-radius:7px}.scale-reading output,#publicScaleWeight{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;color:var(--green)}.scale-auto{display:flex;align-items:center;gap:6px;margin:12px 0}.scale-status{font-size:13px;margin:8px 0}.scale-status:empty{display:none}.scale-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.scale-public{max-width:610px;margin:6vh auto;padding:0 12px}.scale-public-body{padding-top:20px}.scale-public-body h1{font-size:28px;margin:8px 0 14px}.scale-public-body dl{margin-top:18px}#publicScaleWeight{display:block;margin-top:6px}
 </style>
 </head>
 <body>
+<main id="publicScaleLabel" class="scale-public" hidden aria-labelledby="publicScaleTitle">
+<section class="panel"><div class="scale-public-body">
+<p>FrigOvino</p><h1 id="publicScaleTitle">Comprovante de pesagem</h1>
+<p id="publicScaleStatus" role="status"></p>
+<div id="publicScaleDetails" hidden>
+<h2 id="publicScaleProduct"></h2>
+<strong id="publicScaleWeight"></strong>
+<dl class="order-facts"><div><dt>Código do produto</dt><dd id="publicScaleCode"></dd></div>
+<div><dt>Data e hora da pesagem</dt><dd id="publicScaleDate"></dd></div>
+<div><dt>Modo</dt><dd id="publicScaleSource"></dd></div></dl>
+</div></div></section>
+</main>
 <section class="adminLoginScreen" id="adminLoginScreen" aria-labelledby="adminLoginTitle">
 <div class="adminLoginCard">
 <div class="brand frigovino-brand"><img class="frigovino-logo" alt="FrigOvino — Cordeiro Premium" width="587" height="448"><small>Controle de estoque</small></div>
@@ -609,6 +622,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="brand frigovino-brand"><img class="frigovino-logo" alt="FrigOvino — Cordeiro Premium" width="587" height="448"><small>Controle de estoque</small></div>
 <nav aria-label="Navegação principal">
 <button type="button" data-view="stock" aria-current="true">Estoque e lotes</button>
+<button type="button" data-view="scale">Balança</button>
 <button type="button" data-view="purchase">Compra de ovinos vivos</button>
 <button type="button" data-view="cadastros">Cadastros</button>
 <button type="button" data-view="products">Produtos</button>
@@ -625,6 +639,28 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="heading"><div><h1 id="pageTitle">Estoque e lotes</h1><p id="pageDescription">Acompanhe carcaças, cortes e validade por câmara.</p></div>
 <div class="actions" id="stockActions"><button type="button" id="openCutForm" data-open="cut">Registrar produção de cortes</button><button type="button" data-open="out">Registrar saída</button><button type="button" data-open="labelOut">Carregar por etiqueta</button><button type="button" class="primary" data-open="in">+ Nova entrada</button></div><button type="button" class="primary" id="newPurchase" data-open="purchase" hidden>+ Nova nota de compra</button><button type="button" class="primary" id="newRegistry" data-new-registry hidden>+ Novo cadastro</button></div>
 <div id="notice" role="status"></div>
+<section id="scale" class="panel scale-panel" hidden>
+<div class="panelhead"><h2>Pesagem e etiquetas</h2><button type="button" id="scaleConnect">Conectar balança USB</button></div>
+<form id="scaleForm" class="scale-form">
+<div class="fields">
+<label class="full">Produto<select id="scaleProduct" required disabled><option value="">Selecione um produto</option></select></label>
+<label>Taxa da porta (baud)<select id="scaleBaud"><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>115200</option></select></label>
+<label>Tempo de estabilidade (s)<input id="scaleStableSeconds" type="number" min="1" max="10" value="3" required></label>
+<label>Largura da etiqueta (mm)<input id="scaleLabelWidth" type="number" min="60" max="120" value="80" required></label>
+<label>Altura da etiqueta (mm)<input id="scaleLabelHeight" type="number" min="35" max="100" value="50" required></label>
+</div>
+<p id="scaleConnectionStatus" class="scale-status" role="status">Balança desconectada.</p>
+<div class="scale-reading"><span>Peso atual</span><output id="scaleLiveWeight">— kg</output></div>
+<label class="scale-auto"><input type="checkbox" id="scaleAutomatic" disabled> Registrar e imprimir quando o peso estabilizar</label>
+<label class="field" id="scaleManualField">Peso manual (kg)<input id="scaleManual" inputmode="decimal" maxlength="10" placeholder="0,000"></label>
+<div class="scale-actions">
+<button type="submit" class="primary" id="scalePrint" disabled>Registrar e imprimir</button>
+<button type="button" id="scaleReprint" disabled>Reimprimir última etiqueta</button>
+<button type="button" id="scaleTest">Imprimir teste</button>
+</div>
+<p id="scaleFeedback" class="scale-status" role="status"></p>
+</form>
+</section>
 <section id="stock">
 <div class="metrics" id="metrics" aria-label="Indicadores de estoque"></div>
 <div class="summary"><section class="panel"><h2>Saldo por câmara</h2><div id="chambers"></div></section><section class="panel"><h2>Alertas de permanência e validade</h2><div id="alerts"></div></section></div>
@@ -1188,6 +1224,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </form></dialog>
 <script src="emissao.js?v=1a7cb65c7b"></script>
 <script src="entradas.js"></script>
+<script src="qrcode-generator.js"></script>
+<script src="balanca.js"></script>
 <script>
 'use strict';
 (() => {
@@ -4142,13 +4180,14 @@ for (const [section,[,button]] of Object.entries(registrySections)) {
 }
 function showView(view) {
   const activeSection = view==='products'?'productsRegistry':view;
-  for (const section of ['stock','purchase','cadastros','productsRegistry','sales','expenses','orders','representatives','companyAccesses']) $(section).hidden = section!==activeSection;
+  for (const section of ['stock','purchase','cadastros','productsRegistry','sales','expenses','orders','representatives','companyAccesses','scale']) $(section).hidden = section!==activeSection;
   $('stockActions').hidden = view!=='stock';
   $('newPurchase').hidden = view!=='purchase';
   $('newRegistry').hidden = view!=='cadastros' || $('peopleRegistry').hidden;
-  $('pageTitle').textContent = {stock:'Estoque e lotes',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',products:'Produtos',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Cadastro de Representantes',companyAccesses:'Base de Acessos'}[view];
+  $('pageTitle').textContent = {stock:'Estoque e lotes',scale:'Balança',purchase:'Compra de ovinos vivos',cadastros:'Cadastros',products:'Produtos',orders:'Pedidos de venda',sales:'Vendas',expenses:'Despesas',representatives:'Cadastro de Representantes',companyAccesses:'Base de Acessos'}[view];
   $('pageDescription').textContent = {
     stock:'Acompanhe carcaças, cortes e validade por câmara.',
+    scale:'Registre o peso dos produtos e imprima etiquetas com QR Code.',
     purchase:'Registre as notas de compra e acompanhe os lotes até o abate.',
     cadastros:'Gerencie clientes, fornecedores e condições de pagamento.',
     products:'Cadastre produtos e mantenha o catálogo de vendas atualizado.',
@@ -4164,6 +4203,7 @@ function showView(view) {
   }
   if (view==='orders' || view==='cadastros') void refreshAdminBuyers().catch(showBuyerSyncError);
   if (view==='products') void refreshProductCatalog().catch(()=>{});
+  window.FrigOvinoScale?.onView(view==='scale');
   if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
   if (view==='orders') openOrderSection();
   if (view==='expenses' && !$('expenseLedger').hidden) renderExpenses();
@@ -4560,6 +4600,7 @@ void refreshAdminBuyers().catch(showBuyerSyncError);
 function openAdminSectionFromLink() {
   if (location.hash==='#pedidos') showView('orders');
   if (location.hash==='#produtos') showView('products');
+  if (location.hash==='#balanca') showView('scale');
 }
 window.addEventListener('hashchange',openAdminSectionFromLink);
 openAdminSectionFromLink();
@@ -8061,7 +8102,26 @@ function blankCustomerPdfBytes() {
 orderElement('downloadBlankCustomerPdf').addEventListener('click',()=>{
   if (activeSession) saveOrderFile(blankCustomerPdfBytes(),'FrigOvino-Ficha-de-Cadastro-de-Cliente.pdf','application/pdf');
 });
-restoreAdminSession();
+const labelId = new URLSearchParams(location.search).get('pesagem');
+window.FrigOvinoScale?.init({
+  products:refreshProductCatalog,
+  register:body=>orderRequest({}, {resource:'rpc/ovino_register_scale_label',method:'POST',body}),
+  lookup:async id=>{
+    const response = await fetch(authConfig.url+'/rest/v1/rpc/ovino_read_scale_label',{
+      method:'POST',cache:'no-store',signal:AbortSignal.timeout(12000),
+      headers:{apikey:authConfig.publishableKey,'Content-Type':'application/json'},
+      body:JSON.stringify({label_id:id})
+    });
+    if (!response.ok) throw new Error('Não foi possível consultar a pesagem. Tente novamente.');
+    return response.json();
+  }
+});
+if (labelId && window.FrigOvinoScale) {
+  loginScreen.hidden = true;
+  void window.FrigOvinoScale.openReceipt(labelId);
+} else {
+  restoreAdminSession();
+}
 })();
 </script>
 </body>
