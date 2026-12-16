@@ -1281,6 +1281,10 @@ async function getCompany(cnpj) {
 }
 let openOrderNotesSalesView;
 
+function formatCustomerCode(code) {
+  return code==null?'':String(code).padStart(6,'0');
+}
+
 function startOvino() {
 const $ = id => document.getElementById(id);
 const formatKg = grams => (grams / 1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3}) + ' kg';
@@ -3372,10 +3376,6 @@ function saleGroups(lots) {
 }
 const salePaymentMethods = ['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Boleto','Transferência bancária','Cheque','Outro'];
 const paymentTermLabel = days => days===0?'À vista (0 dias)':days===1?'1 dia':days+' dias';
-
-function formatCustomerCode(code) {
-  return code==null?'':String(code).padStart(6,'0');
-}
 
 function registeredCustomers(data=state) {
   return (data.customers || []).map(customer=>typeof customer==='string'
@@ -6705,9 +6705,16 @@ function initRepresentativeRegistry() {
     try {
       const context = representativeClientContext;
       const buyer = await saveDirectoryBuyer(record,context?.id);
+      const code = formatCustomerCode(buyer.customer_code);
+      const message = code?'Cliente '+code+' salvo.':'Cliente salvo.';
       sharedRegistry.close();
-      if (context?.fromOrder) useRegisteredOrderBuyer(buyer);
-      else void loadRepresentativeClients();
+      if (context?.fromOrder) {
+        useRegisteredOrderBuyer(buyer);
+        orderElement('buyerSearchStatus').textContent = message;
+      } else {
+        orderElement('representativeClientSearch').value = '';
+        await loadRepresentativeClients(message);
+      }
     } catch (error) {
       status(error.message,true);
     } finally {
@@ -7997,7 +8004,7 @@ function renderRepresentativeClients() {
   ).join('') || '<tr><td colspan="5" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
 
-async function loadRepresentativeClients() {
+async function loadRepresentativeClients(savedMessage='') {
   if (activeSession?.role!=='representative') return;
   const loadId = ++representativeClientsLoadId;
   const status = orderElement('representativeClientsStatus');
@@ -8007,9 +8014,9 @@ async function loadRepresentativeClients() {
     if (loadId!==representativeClientsLoadId || !activeSession) return;
     representativeClients = clients.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
     renderRepresentativeClients();
-    status.textContent = '';
+    status.textContent = savedMessage;
   } catch (error) {
-    if (loadId===representativeClientsLoadId) status.textContent = error.message;
+    if (loadId===representativeClientsLoadId) status.textContent = (savedMessage?savedMessage+' ':'')+error.message;
   }
 }
 
