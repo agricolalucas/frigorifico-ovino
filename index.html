@@ -499,7 +499,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #supplierForm:has(select[name=registryRole] option[value=supplier]:checked) #downloadBlankCustomerPdf{display:none}
 @media(max-width:500px){#downloadBlankCustomerPdf{margin-right:0;flex-basis:100%}}
 #ovinoApp:has(#orders:not([hidden])) .heading{margin-bottom:14px}
-#ovinoApp #ordersLedger .orders-sheet{min-width:1040px}
+#ovinoApp #ordersLedger .orders-sheet{min-width:1110px}
 .orders-sheet .sheet-owner{max-width:220px;min-width:120px;overflow-wrap:anywhere}
 .orders-sheet .sheet-note-action{color:#174a37;border-color:#b5cfc1}
 .orders-sheet .sheet-cancel-action{color:#8b2924;border-color:#dfc2bf}
@@ -791,12 +791,12 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" id="showShipments" aria-controls="orderShipments" aria-pressed="false">Embarque</button>
 </div>
 <section id="ordersLedger" class="order-panel" aria-labelledby="ordersLedgerTitle">
-<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Situação <select id="ordersStatusFilter"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Status <select id="ordersStatusFilter"><option value="abertos" selected>Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
-<thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col" class="num">Kg</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col" class="sheet-actions">Ações</th></tr></thead>
+<thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col" class="num">Kg</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Status</th><th scope="col" class="sheet-actions">Ações</th></tr></thead>
 <tbody id="ordersList"></tbody>
-<tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos ativos exibidos</th><td id="orderQuantityTotal" class="num"></td><td id="orderWeightTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="2"></td></tr></tfoot>
+<tfoot id="ordersTotals" hidden><tr><th scope="row" id="ordersTotalsLabel" colspan="3">Total dos pedidos em aberto exibidos</th><td id="orderQuantityTotal" class="num"></td><td id="orderWeightTotal" class="num"></td><td></td><td id="orderAmountTotal" class="num"></td><td colspan="3"></td></tr></tfoot>
 </table></div>
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
@@ -4205,7 +4205,10 @@ function showView(view) {
   if (view==='products') void refreshProductCatalog().catch(()=>{});
   window.FrigOvinoScale?.onView(view==='scale');
   if (view==='cadastros' && !$('paymentRegistry').hidden) void refreshPaymentTerms();
-  if (view==='orders') openOrderSection();
+  if (view==='orders') {
+    orderElement('ordersStatusFilter').value = 'abertos';
+    openOrderSection(false);
+  }
   if (view==='expenses' && !$('expenseLedger').hidden) renderExpenses();
   if (view==='representatives') void loadRepresentativeAccesses();
   if (view==='companyAccesses') void loadCompanyAccesses();
@@ -4663,7 +4666,6 @@ function enterApplication(session) {
       document.getElementById('restrictedPortalBrand').textContent = 'Portal do funcionário';
       document.getElementById('restrictedPortalTitle').textContent = 'Portal do funcionário';
       document.getElementById('newSalesOrder').hidden = true;
-      document.getElementById('ordersStatusFilter').value = 'todos';
       for (const button of document.querySelectorAll('[data-representative-view]:not([data-representative-view="orders"])')) {
         button.hidden = true;
       }
@@ -5082,13 +5084,23 @@ function orderSheetTotals(orders) {
   return {cents,boxes,units,grams,missingWeights};
 }
 
+function orderDeliveryStatus(order) {
+  if (order.cancelled_at) return 'Cancelado';
+  const delivered = Array.isArray(order.delivery_status) ? order.delivery_status.length>0 : Boolean(order.delivery_status);
+  return delivered ? 'Entregue' : 'Em aberto';
+}
+
 function orderMatchesStatus(order,status) {
-  return status==='todos' || Boolean(order.cancelled_at)===(status==='cancelados');
+  const state = orderDeliveryStatus(order);
+  return status==='todos' || (status==='ativos' && !order.cancelled_at) ||
+    (status==='abertos' && state==='Em aberto') || (status==='entregues' && state==='Entregue') ||
+    (status==='cancelados' && state==='Cancelado');
 }
 
 function orderListQuery(status,limit) {
   const query = {order:'number.desc',limit};
   if (status!=='todos') query.cancelled_at = status==='cancelados'?'not.is.null':'is.null';
+  if (status==='abertos' || status==='entregues') query.delivery_status = status==='abertos'?'is.null':'not.is.null';
   return query;
 }
 
@@ -5105,6 +5117,7 @@ function renderOrders() {
   orderElement('ordersTotalsLabel').colSpan = showOwner?4:3;
   const selectedStatus = orderElement('ordersStatusFilter').value;
   const visibleOrders = loadedOrders.filter(order=>orderMatchesStatus(order,selectedStatus));
+  orderElement('ordersTotalsLabel').textContent = {abertos:'Total dos pedidos em aberto exibidos',entregues:'Total dos pedidos entregues exibidos',todos:'Total dos pedidos exibidos',cancelados:'Total dos pedidos cancelados exibidos'}[selectedStatus];
   list.innerHTML = visibleOrders.map((order,index)=>{
     const items = order.items?.length ? order.items : [null];
     const span = ' rowspan="'+items.length+'"';
@@ -5116,7 +5129,9 @@ function renderOrders() {
     const actions = '<td'+span+' class="sheet-date">'+orderDay(order.delivery)+'</td>'+
       '<td'+span+' class="num"><strong>'+orderMoney.format(order.total)+'</strong></td>'+
       '<td'+span+'><span class="badge '+(order.cancelled_at?'order-cancelled':order.issued_at?'ok':'')+'">'+
-      (order.cancelled_at?'Cancelado':order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td><td'+span+' class="sheet-actions"><div class="order-actions">'+
+      (order.cancelled_at?'Cancelado':order.issued_at?'Nota gerada':'Aguardando nota')+'</span></td>'+
+      '<td'+span+'><span class="pill '+(orderDeliveryStatus(order)==='Cancelado'?'expired':orderDeliveryStatus(order)==='Entregue'?'':'empty')+'">'+
+      orderDeliveryStatus(order)+'</span></td><td'+span+' class="sheet-actions"><div class="order-actions">'+
       '<button type="button" data-order-view="'+orderEsc(order.id)+'">Ver pedido</button>'+
       (canEditOrder(order)?'<button type="button" data-order-edit="'+orderEsc(order.id)+'">Editar</button>':'')+
       (admin ? (order.issued_at ?
@@ -5155,14 +5170,14 @@ async function loadOrders(append=false) {
   status.textContent = 'Carregando pedidos…';
   try {
     const selectedStatus = orderElement('ordersStatusFilter').value;
-    const query = orderListQuery(selectedStatus,orderPageSize+1);
+    const query = {...orderListQuery(selectedStatus,orderPageSize+1),select:'*,delivery_status:ovino_order_delivery_status(order_id)'};
     if (append) query.number = 'lt.'+loadedOrders.at(-1).number;
     const results = await orderRequest(query);
     if (requestId!==ordersLoadId || !activeSession) return;
     loadedOrders = [...(append?loadedOrders:[]),...results.slice(0,orderPageSize)];
     renderOrders();
     orderElement('ordersMoreBar').hidden = results.length<=orderPageSize;
-    const emptyMessages = {ativos:'Nenhum pedido ativo.',todos:'Nenhum pedido de venda registrado.',cancelados:'Nenhum pedido cancelado.'};
+    const emptyMessages = {abertos:'Nenhum pedido em aberto.',entregues:'Nenhum pedido entregue.',todos:'Nenhum pedido de venda registrado.',cancelados:'Nenhum pedido cancelado.'};
     status.textContent = loadedOrders.length ? '' : emptyMessages[selectedStatus];
   } catch (error) {
     if (requestId===ordersLoadId) status.textContent = error.message;
@@ -5650,7 +5665,7 @@ function ordersReportPdf(orders, status, admin) {
     pages.push(page);
     page.push('q 48 0 0 36.635 24 535 cm /Logo Do Q');
     text('Relatório de pedidos de venda',84,558,{size:19,bold:true});
-    const statusName = {ativos:'Ativos',todos:'Todos',cancelados:'Cancelados'}[status];
+    const statusName = {abertos:'Em aberto',entregues:'Entregues',todos:'Todos',cancelados:'Cancelados'}[status];
     text('Situação: '+statusName+' · Emitido em '+orderDate.format(new Date()),84,540,{size:10});
     rectangle(left,501,width,22,'0.14 0.33 0.27');
     rectangle(position[approximateColumn],501,columns[approximateColumn].width,22,'0.74 0.88 0.79');
@@ -5660,7 +5675,7 @@ function ordersReportPdf(orders, status, admin) {
 
   function rowContent(order,item,showOrder,orderWeight) {
     return [
-      showOrder ? [orderNumber(order),orderDate.format(new Date(order.created_at)),...(order.cancelled_at?['Cancelado']:[])] : [''],
+      showOrder ? [orderNumber(order),orderDate.format(new Date(order.created_at)),orderDeliveryStatus(order)] : [''],
       showOrder ? [order.buyer||'—'] : [''],
       ...(admin?[showOrder?[order.representative||'—']:['']]:[]),
       [item?.product||'—'],
@@ -5715,7 +5730,7 @@ function ordersReportPdf(orders, status, admin) {
   const {boxes,units,grams,cents,missingWeights} = orderSheetTotals(orders);
   rectangle(left,y-24,width,24,'0.95 0.97 0.96');
   rectangle(position[approximateColumn],y-24,columns[approximateColumn].width,24,'0.74 0.88 0.79');
-  text('Totais dos pedidos ativos do relatório',left+6,y-15,{bold:true});
+  text('Totais dos pedidos do relatório',left+6,y-15,{bold:true});
   const formattedQuantities = orderQty.format(boxes)+' cx'+(units?' · '+orderQty.format(units)+' un':'');
   cellText(formattedQuantities,approximateColumn-1,y-15,{size:8});
   cellText(orderQty.format(grams/1000)+' kg',approximateColumn,y-15,{size:9,bold:true});
@@ -6082,7 +6097,7 @@ orderElement('orderCancellationForm').addEventListener('submit',async event=>{
       }
       throw new Error('O pedido mudou. Confira a lista antes de confirmar novamente.');
     }
-    loadedOrders = loadedOrders.map(item=>item.id===saved.id?saved:item);
+    loadedOrders = loadedOrders.map(item=>item.id===saved.id?{...item,...saved}:item);
     renderOrders();
     cancellationDialog.close();
     orderElement('ordersStatus').textContent = orderNumber(saved)+' cancelado.';
@@ -6119,7 +6134,7 @@ orderElement('downloadOrdersReport').addEventListener('click',async event=>{
   const message = orderElement('ordersStatus');
   const pageSize = 200;
   const orders = [];
-  const query = {...orderListQuery(status,pageSize),select:'number,created_at,buyer,representative,items,delivery,total,cancelled_at'};
+  const query = {...orderListQuery(status,pageSize),select:'number,created_at,buyer,representative,items,delivery,total,cancelled_at,delivery_status:ovino_order_delivery_status(order_id)'};
   button.disabled = true;
   message.textContent = 'Preparando relatório de pedidos…';
   try {
@@ -7951,7 +7966,10 @@ function showRepresentativeView(view) {
   for (const button of document.querySelectorAll('[data-representative-view]')) {
     button.setAttribute('aria-current',String(button.dataset.representativeView===view));
   }
-  if (view==='orders') openOrderSection();
+  if (view==='orders') {
+    orderElement('ordersStatusFilter').value = 'abertos';
+    openOrderSection(false);
+  }
   if (view==='sales') void loadRepresentativeSales();
   if (view==='clients') void loadRepresentativeClients();
   if (view==='products') void refreshProductCatalog().catch(()=>{});
