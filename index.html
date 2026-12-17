@@ -814,7 +814,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <section id="representatives" class="panel" hidden aria-labelledby="representativesTitle">
 <div class="panelhead order-toolbar"><h2 id="representativesTitle">Representantes</h2><button type="button" id="newRepresentative" class="primary">+ Novo representante</button></div>
 <p id="representativesStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Nome</th><th>Perfil</th><th>E-mail de acesso</th><th>Cadastro</th></tr></thead><tbody id="representativesRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Nome</th><th>Perfil</th><th>E-mail de acesso</th><th>Cadastro</th><th>Ações</th></tr></thead><tbody id="representativesRows"></tbody></table></div>
 </section>
 <section id="companyAccesses" class="panel" hidden aria-labelledby="companyAccessesTitle">
 <div class="panelhead order-toolbar"><h2 id="companyAccessesTitle">Acessos cadastrados</h2><button type="button" id="newCompanyAccess" class="primary">+ Novo acesso</button></div>
@@ -879,6 +879,19 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p class="formnote" id="representativeRoleHelp">O representante cadastra e acompanha seus próprios pedidos.</p>
 <p class="error" id="representativeFormError" role="alert"></p>
 <div class="formfooter"><button type="button" id="cancelRepresentativeForm">Cancelar</button><button type="submit" class="primary" id="saveRepresentative">Criar acesso</button></div>
+</form>
+</dialog>
+<dialog id="representativeResetDialog" aria-labelledby="representativeResetTitle">
+<div class="dialoghead"><h2 id="representativeResetTitle">Redefinir senha</h2><button type="button" id="closeRepresentativeReset" aria-label="Fechar">✕</button></div>
+<form id="representativeResetForm">
+<p id="representativeResetAccount" class="formnote"></p>
+<div class="order-fields">
+<label class="field">Nova senha<input name="password" type="password" minlength="12" maxlength="72" required autocomplete="new-password"><small>Mínimo de 12 caracteres.</small></label>
+<label class="field">Confirmar nova senha<input name="confirmation" type="password" minlength="12" maxlength="72" required autocomplete="new-password"></label>
+</div>
+<p class="formnote">A senha anterior deixará de funcionar. O perfil e os pedidos serão preservados.</p>
+<p class="error" id="representativeResetError" role="alert"></p>
+<div class="formfooter"><button type="button" id="cancelRepresentativeReset">Cancelar</button><button type="submit" class="primary" id="saveRepresentativeReset">Salvar nova senha</button></div>
 </form>
 </dialog>
 <dialog id="shipmentDialog" class="wide" aria-labelledby="shipmentTitle">
@@ -7789,6 +7802,11 @@ async function openOrderEditor(order) {
 const representativeAccessForm = orderElement('representativeForm');
 const representativeAccessDialog = orderElement('representativeFormDialog');
 let representativesLoadId = 0;
+let representativeAccounts = [];
+let representativeResetAccount;
+let savingRepresentativeReset = false;
+const representativeResetDialog = orderElement('representativeResetDialog');
+const representativeResetForm = orderElement('representativeResetForm');
 let savingRepresentativeAccess = false;
 let representativeSales = [];
 let representativeSalesLoadId = 0;
@@ -7815,15 +7833,69 @@ async function loadRepresentativeAccesses() {
   try {
     const {representatives} = await representativeAccessRequest();
     if (loadId!==representativesLoadId) return;
+    representativeAccounts = representatives;
     orderElement('representativesRows').innerHTML = representatives.map(user=>
       '<tr><td><strong>'+orderEsc(user.name || '—')+'</strong></td><td>'+
       (user.role==='employee'?'Funcionário':'Representante')+'</td><td>'+orderEsc(user.email)+
-      '</td><td>'+orderEsc(user.created_at?orderDate.format(new Date(user.created_at)):'—')+'</td></tr>').join('');
+      '</td><td>'+orderEsc(user.created_at?orderDate.format(new Date(user.created_at)):'—')+
+      '</td><td><button type="button" class="redirect" data-reset-representative="'+orderEsc(user.id)+'">Redefinir senha</button></td></tr>').join('');
     status.textContent = representatives.length?'':'Nenhum representante ou funcionário cadastrado.';
   } catch (error) {
     if (loadId===representativesLoadId) status.textContent = error.message;
   }
 }
+
+orderElement('representativesRows').addEventListener('click',event=>{
+  const button = event.target.closest('button[data-reset-representative]');
+  if (!button || activeSession?.role!=='admin' || savingRepresentativeReset) return;
+  const account = representativeAccounts.find(user=>user.id===button.dataset.resetRepresentative);
+  if (!account) return;
+  representativeResetAccount = account;
+  representativeResetForm.reset();
+  orderElement('representativeResetAccount').textContent = (account.name || 'Acesso')+' — '+account.email;
+  orderElement('representativeResetError').textContent = '';
+  representativeResetDialog.showModal();
+});
+for (const id of ['closeRepresentativeReset','cancelRepresentativeReset']) orderElement(id).addEventListener('click',()=>{
+  if (!savingRepresentativeReset) representativeResetDialog.close();
+});
+representativeResetDialog.addEventListener('cancel',event=>{if (savingRepresentativeReset) event.preventDefault();});
+representativeResetDialog.addEventListener('close',()=>{
+  representativeResetForm.reset();
+  representativeResetAccount = undefined;
+});
+representativeResetForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const session = activeSession;
+  const account = representativeResetAccount;
+  if (session?.role!=='admin' || !account || savingRepresentativeReset) return;
+  const error = orderElement('representativeResetError');
+  const password = representativeResetForm.elements.password.value;
+  if (password!==representativeResetForm.elements.confirmation.value) {
+    error.textContent = 'As senhas não coincidem.';
+    return;
+  }
+  if (password.length<12 || new TextEncoder().encode(password).length>72) {
+    error.textContent = 'Use pelo menos 12 caracteres, até 72 bytes.';
+    return;
+  }
+  const submit = orderElement('saveRepresentativeReset');
+  savingRepresentativeReset = submit.disabled = true;
+  error.textContent = '';
+  try {
+    const result = await representativeAccessRequest({action:'reset_password',user_id:account.id,password});
+    if (result.success!==true) throw new Error('Não foi possível confirmar a alteração.');
+    if (activeSession!==session) return;
+    representativeResetForm.reset();
+    representativeResetDialog.close();
+    orderElement('representativesStatus').textContent = 'Senha redefinida com sucesso para '+account.email+'.';
+  } catch (failure) {
+    if (activeSession===session) error.textContent = failure.message;
+  } finally {
+    representativeResetForm.reset();
+    savingRepresentativeReset = submit.disabled = false;
+  }
+});
 
 function updateRepresentativeRoleForm() {
   const employee = representativeAccessForm.elements.role.value==='employee';
