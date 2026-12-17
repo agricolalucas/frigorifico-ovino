@@ -724,7 +724,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="catalogPriceTableError" class="order-message" role="alert"></p>
 <div class="filter"><input type="search" id="catalogProductQuery" aria-label="Buscar produtos cadastrados" placeholder="Código ou descrição"></div>
 <p id="productCatalogStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th scope="col">NCM</th><th>Unidade</th><th scope="col" class="num" id="catalogProductPriceHeading">Preço unit. (R$)</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Descrição</th><th scope="col">NCM</th><th>Unidade</th><th scope="col" class="num" id="catalogProductPriceHeading">Preço por kg (R$)</th><th id="catalogProductActionsHeading">Ação</th></tr></thead><tbody id="catalogProductRows"></tbody></table></div>
 </section>
 <section id="sales" hidden>
 <div class="salesTotals" id="salesTotals" aria-label="Resumo financeiro das vendas" role="group"></div>
@@ -927,7 +927,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <p id="orderPaymentStatus" role="status"></p><div id="orderPaymentPreview" aria-live="polite"></div></div>
 </div></fieldset>
 <fieldset><legend>Produtos</legend>
-<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th id="orderQuantityHeading">Quantidade</th><th id="orderWeightHeading" class="num" hidden>Quant. (kg)</th><th>Preço unitário (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
+<div class="tablewrap"><table class="order-table order-entry"><thead><tr><th>Código</th><th>Produto / descrição</th><th>Unidade</th><th id="orderQuantityHeading">Quantidade</th><th id="orderWeightHeading" class="num" hidden>Quant. (kg)</th><th>Preço (R$)</th><th class="num">Subtotal</th><th aria-label="Remover"></th></tr></thead><tbody id="salesOrderItems"></tbody></table></div>
 <div class="order-toolbar order-total"><div class="actions"><button type="button" id="addSalesOrderItem">+ Adicionar item</button><button type="button" id="registerProductFromOrder">+ Cadastrar produto</button></div><strong>Total do pedido <output id="salesOrderTotal">R$ 0,00</output></strong></div>
 </fieldset>
 <label class="field">Observações<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
@@ -971,7 +971,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <label class="field" id="productPriceModeField" hidden>Tipo de preço
 <select name="priceMode"><option value="calculated">Calculado pelo percentual</option><option value="specific">Preço específico do produto</option></select>
 </label>
-<label class="field"><span id="productUnitPriceLabel">Preço por unidade (R$)</span><input name="unitPrice" inputmode="decimal" maxlength="13" placeholder="Ex. 55,90" aria-describedby="productPriceHelp"><small id="productPriceHelp"></small></label>
+<label class="field"><span id="productUnitPriceLabel">Preço por kg (R$)</span><input name="unitPrice" inputmode="decimal" maxlength="13" placeholder="Ex. 55,90" aria-describedby="productPriceHelp"><small id="productPriceHelp"></small></label>
 <label class="field order-full">Detalhe na lista de preços (opcional)<input name="priceListNote" maxlength="180"></label>
 </div>
 <p class="error" id="productCatalogError" role="alert"></p>
@@ -4817,7 +4817,7 @@ function orderBillingPrice(price,selection) {
 
 function showSavedOrderPrice(priceInput,selection) {
   const weight = packageWeight(selection);
-  if (selection.unit==='cx' && weight && selection.savedPricePerKg==null) {
+  if (hasPackageWeight(selection.unit) && weight && selection.savedPricePerKg==null) {
     const pricePerKg = Math.round(selection.savedPrice*100/weight)/100;
     if (pricePerKg>=0.01 && pricePerKg<=999999) selection.savedPricePerKg = pricePerKg;
   }
@@ -5326,7 +5326,7 @@ async function saveSalesOrder(event) {
     const price = row.querySelector('[name=price]');
     const billedPrice = orderBillingPrice(price.valueAsNumber,selected);
     if (selected.pricePerKg && (!Number.isFinite(billedPrice) || billedPrice<0.01 || billedPrice>999999)) {
-      message.textContent = 'O preço por caixa calculado precisa estar entre R$ 0,01 e R$ 999.999,00.';
+      message.textContent = 'O preço total por caixa ou unidade calculado precisa estar entre R$ 0,01 e R$ 999.999,00.';
       price.focus();
       return;
     }
@@ -5870,7 +5870,7 @@ function priceListPdfBytes(products,tableName,now=new Date()) {
     lines.forEach((line,i)=>text(line,nameX,y-17-i*12,11,{font:'serif'}));
     notes.forEach((note,i)=>text(note,nameX,y-17-12*lines.length-i*10,8));
     text(product.unit,382,y-17,10,{align:'center'});
-    text(product.unit_price==null?'Sob consulta':orderMoney.format(product.unit_price)+' / '+(product.unit==='un'?'un':'kg'),542,y-17,11,{font:'bold',color:'burgundy',align:'right'});
+    text(product.unit_price==null?'Sob consulta':orderMoney.format(product.unit_price)+' / kg',542,y-17,11,{font:'bold',color:'burgundy',align:'right'});
     y -= height;
     rect(42,y,511,0.7,'line');
   });
@@ -6941,7 +6941,7 @@ function renderProductCatalog() {
   if (!productListRows.isConnected) return;
   const table = selectedPriceTable;
   const percent = selectedTablePercent(table);
-  orderElement('catalogProductPriceHeading').textContent = 'Preço (R$) · '+priceTableName(table);
+  orderElement('catalogProductPriceHeading').textContent = 'Preço por kg (R$) · '+priceTableName(table);
   const products = findCatalogProducts(productListSearch.value);
   const editable = activeSession?.role==='admin';
   productListRows.innerHTML = products.map(product=>{
@@ -6949,7 +6949,7 @@ function renderProductCatalog() {
     const specific = product[productSpecificPriceColumns[table]]!=null;
     return '<tr><td><strong>'+orderEsc(product.code)+
     '</strong></td><td>'+orderEsc(product.name)+'</td><td>'+orderEsc(product.ncm || '—')+'</td><td>'+orderEsc(product.unit+(hasPackageWeight(product.unit) && packageWeight(product)?' · '+orderQty.format(packageWeight(product))+' kg/'+product.unit:''))+'</td>'+
-    '<td class="num">'+(price==null?'—':orderMoney.format(price)+' / '+(product.unit==='un'?'un':'kg'))+(specific?'<br><small class="muted">Preço específico</small>':'')+'</td>'+
+    '<td class="num">'+(price==null?'—':orderMoney.format(price)+' / kg')+(specific?'<br><small class="muted">Preço específico</small>':'')+'</td>'+
     (editable?'<td><button type="button" class="redirect" data-catalog-edit="'+orderEsc(product.id)+'">Editar</button></td>':'')+
     '</tr>';
   }).join('') || '<tr><td colspan="'+(editable?6:5)+'" class="emptyrow">Nenhum produto encontrado.</td></tr>';
@@ -6981,7 +6981,7 @@ async function refreshProductCatalog() {
 }
 
 function chooseCatalogProduct(row,product) {
-  selectionForOrderRow.set(row,{...product,pricePerKg:product.unit==='cx'});
+  selectionForOrderRow.set(row,{...product,pricePerKg:hasPackageWeight(product.unit)});
   row.querySelector('[name=product]').value = product.name;
   row.querySelector('[name=code]').value = product.code;
   row.querySelector('[name=unit]').value = product.unit;
@@ -7088,8 +7088,8 @@ function renderProductPriceMode() {
   const automatic = !isBase && fields.priceMode.value==='calculated';
   const calculated = isBase?null:tablePrice(productBeingEdited.unit_price,selectedTablePercent(table));
   orderElement('productPriceModeField').hidden = isBase;
-  orderElement('productUnitPriceLabel').textContent = (fields.unit.value==='un'?'Preço por unidade (R$)':'Preço por kg (R$)')+' · '+priceTableName(table);
-  orderElement('productPriceHelp').textContent = isBase?'Preço base para o cálculo das demais tabelas.':
+  orderElement('productUnitPriceLabel').textContent = 'Preço por kg (R$) · '+priceTableName(table);
+  orderElement('productPriceHelp').textContent = isBase?'Preço base por kg para o cálculo das demais tabelas.':
     calculated==null?'Preço pelo percentual da tabela indisponível.':'Preço pelo percentual da tabela: '+orderMoney.format(calculated)+'.';
   fields.unitPrice.readOnly = automatic;
   fields.unitPrice.required = !isBase && !automatic;
