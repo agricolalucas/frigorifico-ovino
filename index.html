@@ -550,6 +550,12 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #saleInvoiceHomologationForm .field :is(input,select){min-width:0;width:100%;min-height:25px;margin:0;padding:2px 5px;border:0;border-radius:0;background:#fff;font-size:12px;line-height:1.18}
 #saleInvoiceHomologationForm .field :is(input,select):focus{outline:2px solid #357d61;outline-offset:-2px;background:#f8fffb}
 #saleInvoiceHomologationForm :is([data-fiscal-group="main"],[data-fiscal-group="item"])>.fields,#saleInvoiceHomologationForm .fiscalTaxFields{grid-template-columns:repeat(3,minmax(0,1fr))}
+#saleInvoiceHomologationForm .fiscalNatureCell{min-width:0;display:flex;flex-direction:column;justify-content:center}
+#saleInvoiceHomologationForm .fiscalNatureControls{display:flex;align-items:stretch;min-width:0}
+#saleInvoiceHomologationForm .fiscalNatureControls input{flex:1;width:0}
+#saleInvoiceHomologationForm .fiscalNatureControls button{flex:0 0 28px;padding:0;border:0;border-left:1px solid var(--fiscal-grid);border-radius:0;background:#e6f2e9;color:#164a3b;font-size:17px;font-weight:750;min-height:25px}
+#saleInvoiceHomologationForm .fiscalNatureControls button:hover{background:#d5eadc}
+#saleInvoiceHomologationForm .fiscalNatureStatus:not(:empty){font-size:10px;line-height:1.3;padding:2px 5px}
 #saleInvoiceHomologationForm .fiscalTaxSection{grid-column:1/-1;min-width:0}
 #saleInvoiceHomologationForm .fiscalTaxSection:not(:has(.field:not([hidden]))){display:none}
 #saleInvoiceHomologationForm .fiscalItemHeading{margin:0;padding:3px 5px;background:var(--fiscal-subhead);font-size:12px;color:#194735}
@@ -806,7 +812,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="panelhead order-toolbar"><h2 id="shipmentsTitle">Embarque</h2><button type="button" id="refreshShipments">Atualizar</button></div>
 <p id="shipmentsStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-labelledby="shipmentsTitle">
-<table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th><th scope="col" class="sheet-actions">Ações</th></tr></thead><tbody id="shipmentRows"></tbody></table>
+<table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col">Produto</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th><th scope="col" class="sheet-actions">Ações</th></tr></thead><tbody id="shipmentRows"></tbody></table>
 </div>
 <div class="footer" id="shipmentsMoreBar" hidden><button type="button" id="shipmentsMore">Carregar mais pedidos</button></div>
 </section>
@@ -3594,6 +3600,95 @@ const saleInvoiceEndpoint = document.querySelector('meta[name="frigovino-nfe-hom
 let selectedFiscalSale;
 
 let danfeUrl;
+function mountFiscalNatureLookup(form,selection) {
+  const input = form.querySelector('[data-fiscal-group="main"] [name="natureza"]');
+  if (!input) return;
+  const field = input.parentElement;
+  const cell = document.createElement('div');
+  cell.className = 'fiscalNatureCell';
+  const controls = document.createElement('div');
+  controls.className = 'fiscalNatureControls';
+  const list = document.createElement('datalist');
+  list.id = 'fiscalNatureOptions';
+  input.setAttribute('list',list.id);
+  input.placeholder = 'Buscar ou digitar';
+  input.maxLength = 60;
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = '+';
+  add.title = 'Adicionar natureza da operação';
+  add.setAttribute('aria-label',add.title);
+  const status = document.createElement('small');
+  status.className = 'fiscalNatureStatus';
+  status.setAttribute('role','status');
+  cell.append(controls,status,list);
+  field.append(cell);
+  controls.append(input,add);
+  let options = [];
+  let saving = false;
+  const resource = 'ovino_fiscal_operation_natures';
+  const isCurrent = () => selectedFiscalSale === selection && input.isConnected;
+  const key = value => value.trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
+  const setStatus = (message,error=false) => {
+    status.textContent = message;
+    status.classList.toggle('error',error);
+  };
+  async function refresh() {
+    const rows = await orderRequest({select:'name',order:'name.asc',limit:1000},{resource});
+    if (!isCurrent()) return;
+    options = rows.map(row=>row.name);
+    list.replaceChildren(...options.map(name=>new Option(name,name)));
+  }
+  function choose(name) {
+    input.value = name;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  input.addEventListener('input',()=>setStatus(''));
+  add.addEventListener('click',async ()=>{
+    if (saving || selection.busy || !isCurrent()) return;
+    const name = input.value.trim().replace(/\s+/g,' ');
+    if (!name || name.length>60) {
+      setStatus('Digite a natureza (até 60 caracteres) e clique em +.',true);
+      input.focus();
+      return;
+    }
+    const existing = options.find(value=>key(value)===key(name));
+    if (existing) {
+      choose(existing);
+      setStatus('Natureza já cadastrada.');
+      return;
+    }
+    saving = true;
+    add.disabled = true;
+    setStatus('Salvando…');
+    try {
+      await orderRequest({}, {resource,method:'POST',body:{name},prefer:'return=minimal'});
+      if (!isCurrent()) return;
+      if (key(input.value)===key(name)) choose(name);
+      try { await refresh(); } catch { /* The saved value remains available in this editor. */ }
+      if (!isCurrent()) return;
+      if (!options.some(value=>key(value)===key(name))) {
+        options.push(name);
+        list.append(new Option(name,name));
+      }
+      setStatus('Natureza cadastrada.');
+    } catch {
+      if (!isCurrent()) return;
+      try { await refresh(); } catch { /* Keep the typed value for manual entry. */ }
+      if (!isCurrent()) return;
+      const duplicate = options.find(value=>key(value)===key(name));
+      if (duplicate) {
+        if (key(input.value)===key(name)) choose(duplicate);
+        setStatus('Natureza já cadastrada.');
+      } else setStatus('Não foi possível cadastrar. Tente novamente.',true);
+    } finally {
+      saving = false;
+      if (isCurrent()) add.disabled = false;
+    }
+  });
+  void refresh().catch(()=>{if (isCurrent()) setStatus('Busca indisponível. Você pode digitar a natureza.',true);});
+}
+
 function openSaleInvoiceHomologation(sale,documentNumber,contact) {
   selectedFiscalSale = {saleId:sale.id,statusOnly:sale.statusOnly,orderShipment:sale.orderShipment,sale:{
     destination:normalizeDocument(documentNumber || ''),
@@ -3610,6 +3705,7 @@ function openSaleInvoiceHomologation(sale,documentNumber,contact) {
   if (window.FrigOvinoFiscal && saleInvoiceEndpoint) {
     if (!sale.statusOnly) {
       window.FrigOvinoFiscal.mount({...sale,customerDocument:documentNumber,fiscalCustomer:sale.fiscalCustomer || contact},form);
+      mountFiscalNatureLookup(form,selectedFiscalSale);
       if (sale.orderShipment) form.querySelector('[name=pesoLiquido]').readOnly = true;
       void fillSaleInvoiceCatalog(sale.items,form,selectedFiscalSale);
     }
@@ -4897,8 +4993,11 @@ function renderShipments() {
       try { total = orderMoney.format(invoiceShipmentItems(shipment).total/100); }
       catch { total = 'Conferir preço'; }
     }
+    const productItems = shipment ? shipment.items.filter((item,index)=>Number(shipment.weights_kg[index])>0) : order.items;
+    const products = [...new Set((productItems || []).map(item=>item.product).filter(Boolean))];
     return '<tr><td><strong>'+orderNumber(order)+'</strong></td><td>'+orderEsc(order.buyer)+
       '</td><td>'+orderDay(order.delivery)+'</td><td>'+orderDay(shipment?.shipped_on)+
+      '</td><td>'+ (products.length ? products.map(orderEsc).join('<br>') : '—')+
       '</td><td class="num">'+(shipment ? orderQty.format(shipment.total_kg) : '—')+
       '</td><td class="num"><strong>'+total+'</strong></td><td class="sheet-actions"><div class="order-actions">'+
       '<button type="button" data-shipment-order="'+orderEsc(order.id)+'">'+(shipment?'Editar embarque':'Lançar embarque')+'</button>'+
