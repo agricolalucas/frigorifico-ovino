@@ -324,6 +324,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .buyer-options [role=option]{padding:9px 11px;cursor:pointer;font-size:13px;color:var(--green);display:flex;justify-content:space-between;gap:6px}
 .buyer-options [role=option]:hover,.buyer-options [aria-selected=true]{background:#e6f2e9}
 .buyer-options small{color:var(--muted);white-space:nowrap}
+#buyerChoices [role=option]{display:block}
+#buyerChoices small{display:block;white-space:normal;margin-top:3px}
 #buyerSearchStatus{display:block;font-size:12px;color:var(--muted);margin-top:3px}
 #buyerSearchStatus:empty,#buyerFormError:empty{display:none}
 .order-entry{min-width:730px}
@@ -696,8 +698,8 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="tablewrap"><table><thead><tr><th>Fornecedor</th><th>CPF/CNPJ</th><th>Inscrição estadual</th><th>Município/UF</th><th>Fazendas de origem</th><th>Ação</th></tr></thead><tbody id="supplierRows"></tbody></table></div>
 </section>
 <section class="registrySection"><div class="panelhead"><h2>Clientes</h2></div>
-<div class="filter"><input type="search" id="customerQuery" aria-label="Buscar clientes" placeholder="Buscar por código, nome, documento ou telefone"></div>
-<div class="tablewrap"><table><thead><tr><th>Código</th><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="customerRows"></tbody></table></div></section>
+<div class="filter"><input type="search" id="customerQuery" aria-label="Buscar clientes" placeholder="Código, nome, cidade, CPF/CNPJ ou telefone"></div>
+<div class="tablewrap"><table><thead><tr><th>Código</th><th>Nome</th><th>Cidade/UF</th><th>CPF/CNPJ</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="customerRows"></tbody></table></div></section>
 </div>
 <section id="paymentRegistry" class="registrySection" aria-labelledby="paymentRegistryTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="paymentRegistryTitle">Condições de pagamento</h2><button type="button" id="newRegistryPayment" class="primary">+ Nova condição</button></div>
@@ -840,9 +842,9 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 <section id="representativeClients" class="panel" aria-labelledby="representativeClientsTitle" hidden>
 <div class="panelhead order-toolbar"><h2 id="representativeClientsTitle">Clientes</h2><button type="button" id="newRepresentativeClient" class="primary">+ Cadastrar cliente</button></div>
-<div class="filter"><input id="representativeClientSearch" type="search" aria-label="Buscar clientes" placeholder="Código, nome, documento ou telefone"></div>
+<div class="filter"><input id="representativeClientSearch" type="search" aria-label="Buscar clientes" placeholder="Código, nome, cidade, CPF/CNPJ ou telefone"></div>
 <p id="representativeClientsStatus" class="order-message" role="status"></p>
-<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Cliente</th><th>CPF ou CNPJ</th><th>Contato</th><th>Ação</th></tr></thead><tbody id="representativeClientsRows"></tbody></table></div>
+<div class="tablewrap"><table class="order-table"><thead><tr><th>Código</th><th>Cliente</th><th>Cidade/UF</th><th>CPF ou CNPJ</th><th>Contato</th><th>Ação</th></tr></thead><tbody id="representativeClientsRows"></tbody></table></div>
 </section>
 </div></main>
 </section>
@@ -901,7 +903,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <fieldset><legend>Cliente e entrega</legend><div class="order-fields">
 <div class="buyer-picker" id="buyerPicker">
 <div class="order-toolbar buyer-heading"><label class="field" for="orderBuyerInput">Cliente</label><button type="button" id="registerBuyerFromOrder">+ Cadastrar cliente</button></div>
-<input name="buyer" id="orderBuyerInput" required maxlength="160" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="buyerChoices" aria-expanded="false" aria-describedby="buyerSearchStatus" placeholder="Digite o nome do cliente" style="width:100%">
+<input name="buyer" id="orderBuyerInput" required maxlength="160" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="buyerChoices" aria-expanded="false" aria-describedby="buyerSearchStatus" placeholder="Código, nome, cidade ou CPF/CNPJ" style="width:100%">
 <div class="buyer-options" id="buyerChoices" role="listbox" aria-label="Compradores cadastrados" hidden></div>
 <span id="buyerSearchStatus" role="status"></span>
 </div>
@@ -1280,6 +1282,10 @@ async function getCompany(cnpj) {
   return {...item,address:addressLine(item)};
 }
 let openOrderNotesSalesView;
+
+function formatCustomerCode(code) {
+  return code==null?'':String(code).padStart(6,'0');
+}
 
 function startOvino() {
 const $ = id => document.getElementById(id);
@@ -3373,10 +3379,6 @@ function saleGroups(lots) {
 const salePaymentMethods = ['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Boleto','Transferência bancária','Cheque','Outro'];
 const paymentTermLabel = days => days===0?'À vista (0 dias)':days===1?'1 dia':days+' dias';
 
-function formatCustomerCode(code) {
-  return code==null?'':String(code).padStart(6,'0');
-}
-
 function registeredCustomers(data=state) {
   return (data.customers || []).map(customer=>typeof customer==='string'
     ? {id:'legado:'+customer,name:customer,doc:'',phone:''}:customer);
@@ -3421,13 +3423,13 @@ function changeSaleCustomer(select) {
   fillSaleCustomerName();
 }
 function renderCustomers() {
-  const search = $('customerQuery').value.trim().toLocaleLowerCase('pt-BR');
-  const customers = registeredCustomers().filter(customer=>[formatCustomerCode(customer.customerCode),customer.name,customer.doc,...configuredRegistryContacts(customer).flatMap(contact=>[contact.name,contact.phone])]
-    .some(value=>value?.toLocaleLowerCase('pt-BR').includes(search)))
+  const search = buyerSearchKey($('customerQuery').value);
+  const customers = registeredCustomers().filter(customer=>[formatCustomerCode(customer.customerCode),customer.name,customer.city,customer.uf,customer.doc,formatCustomerDocument(customer.doc),...configuredRegistryContacts(customer).flatMap(contact=>[contact.name,contact.phone])]
+    .some(value=>buyerSearchKey(String(value || '')).includes(search)))
     .sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
-  $('customerRows').innerHTML = customers.map(customer=>'<tr><td>'+escapeHtml(formatCustomerCode(customer.customerCode) || '—')+'</td><td>'+escapeHtml(customer.name)+(customer.contactName?'<small>'+escapeHtml(customer.contactName)+'</small>':'')+'</td><td>'+escapeHtml(customer.doc || '—')+
+  $('customerRows').innerHTML = customers.map(customer=>'<tr><td>'+escapeHtml(formatCustomerCode(customer.customerCode) || '—')+'</td><td>'+escapeHtml(customer.name)+(customer.contactName?'<small>'+escapeHtml(customer.contactName)+'</small>':'')+'</td><td>'+escapeHtml([customer.city,customer.uf].filter(Boolean).join(' / ') || '—')+'</td><td>'+escapeHtml(formatCustomerDocument(customer.doc) || '—')+
     '</td><td>'+escapeHtml(customer.phone || '—')+'</td><td><button type="button" class="redirect" data-edit-customer="'+
-    escapeHtml(customer.id)+'">Editar</button></td></tr>').join('') || '<tr><td colspan="5" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
+    escapeHtml(customer.id)+'">Editar</button></td></tr>').join('') || '<tr><td colspan="6" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
 function openStockSale(codes) {
   const chosen = new Set(codes);
@@ -6498,6 +6500,7 @@ const buyerRequest = (query,options) => orderRequest(query,{...options,resource:
 
 async function saveDirectoryBuyer(record,id) {
   const body = buyerRecord(record);
+  buyerDirectorySearchCache=undefined;
   const [buyer] = id
     ? await buyerRequest({id:'eq.'+id},{method:'PATCH',body})
     : await buyerRequest({on_conflict:'identity_key'},{method:'POST',body,prefer:'resolution=ignore-duplicates,return=representation'});
@@ -6542,18 +6545,25 @@ function showBuyerResults(results,offerAdd,message='') {
   buyerInput.removeAttribute('aria-activedescendant');
   buyerChoices.innerHTML = buyerResults.map((buyer,index)=>
     '<div role="option" aria-selected="false" id="buyerOption'+index+'" data-index="'+index+'">'+
-    (buyer ? '<strong>'+orderEsc(buyer.name)+'</strong>'+(buyer.document?'<small>'+orderEsc(buyer.document)+'</small>':'') :
+    (buyer ? '<strong>'+orderEsc(formatCustomerCode(buyer.customer_code)+' · '+buyer.name)+'</strong><small>'+orderEsc([buyer.details?.city,buyer.details?.uf].filter(Boolean).join(' / ') || 'Cidade não informada')+' · '+orderEsc(formatCustomerDocument(buyer.document) || 'CPF/CNPJ não informado')+'</small>' :
       '<strong>+ Adicionar cadastro</strong>')+'</div>').join('');
   buyerChoices.hidden = buyerResults.length===0;
   buyerInput.setAttribute('aria-expanded',String(!buyerChoices.hidden));
   orderElement('buyerSearchStatus').textContent = message;
 }
 
+let buyerDirectorySearchCache;
+async function directoryForBuyerSearch() {
+  if (!buyerDirectorySearchCache || buyerDirectorySearchCache.session!==activeSession || Date.now()-buyerDirectorySearchCache.time>15000) {
+    buyerDirectorySearchCache={session:activeSession,time:Date.now(),records:await allDirectoryBuyers()};
+  }
+  return buyerDirectorySearchCache.records;
+}
 function searchOrderBuyers() {
   clearTimeout(buyerSearchTimer);
   const version = ++buyerSearchVersion;
   const name = cleanBuyerName(buyerInput.value);
-  if (selectedBuyer || name.length<2) {
+  if (selectedBuyer || !name || (name.length<2 && !/^\d$/.test(name))) {
     showBuyerResults([],false,name.length===1?'Digite mais uma letra para buscar.':'');
     return;
   }
@@ -6563,8 +6573,10 @@ function searchOrderBuyers() {
       if (activeSession.role==='admin') await pendingAdminBuyerSync?.();
       if (version!==buyerSearchVersion) return;
       const key = buyerSearchKey(name);
-      const term = key.replace(/[%*_\\]/g,'');
-      const results = await buyerRequest({select:buyerSelectFields,search_name:'ilike.*'+term+'*',order:'search_name.asc,id.asc',limit:15});
+      const digits=key.replace(/\D/g,'');
+      const numeric=/^[\d.\/\-]+$/.test(key);
+      const directory=await directoryForBuyerSearch();
+      const results=directory.filter(buyer=>[buyer.name,buyer.details?.city,buyer.details?.uf,formatCustomerCode(buyer.customer_code),String(buyer.customer_code || ''),buyer.document,formatCustomerDocument(buyer.document)].some(value=>buyerSearchKey(String(value || '')).includes(key)) || (numeric && digits && String(buyer.document || '').replace(/\D/g,'').includes(digits))).sort((a,b)=>Number(String(b.customer_code)===key || formatCustomerCode(b.customer_code)===key)-Number(String(a.customer_code)===key || formatCustomerCode(a.customer_code)===key) || a.name.localeCompare(b.name,'pt-BR')).slice(0,15);
       if (version!==buyerSearchVersion) return;
       showBuyerResults(results,!results.some(buyer=>buyerSearchKey(buyer.name)===key),
         results.length?'Escolha um cadastro na lista.':'Nenhum comprador encontrado.');
@@ -8007,12 +8019,12 @@ function renderRepresentativeClients() {
   if (activeSession?.role!=='representative') return;
   const query = buyerSearchKey(orderElement('representativeClientSearch').value);
   const customers = representativeClients.filter(buyer=>
-    [formatCustomerCode(buyer.customer_code),buyer.name,buyer.document,buyer.phone,buyer.details?.contactName].some(value=>buyerSearchKey(value || '').includes(query)));
+    [formatCustomerCode(buyer.customer_code),buyer.name,buyer.details?.city,buyer.details?.uf,buyer.document,formatCustomerDocument(buyer.document),buyer.phone,buyer.details?.contactName].some(value=>buyerSearchKey(value || '').includes(query)));
   orderElement('representativeClientsRows').innerHTML = customers.map(buyer=>
-    '<tr><td>'+orderEsc(formatCustomerCode(buyer.customer_code) || '—')+'</td><td><strong>'+orderEsc(buyer.name)+'</strong></td><td>'+orderEsc(formatCustomerDocument(buyer.document) || '—')+
+    '<tr><td>'+orderEsc(formatCustomerCode(buyer.customer_code) || '—')+'</td><td><strong>'+orderEsc(buyer.name)+'</strong></td><td>'+orderEsc([buyer.details?.city,buyer.details?.uf].filter(Boolean).join(' / ') || '—')+'</td><td>'+orderEsc(formatCustomerDocument(buyer.document) || '—')+
     '</td><td>'+orderEsc([buyer.details?.contactName,buyer.phone].filter(Boolean).join(' · ') || '—')+'</td><td>'+
     (buyer.created_by===activeSession.userId?'<button type="button" class="redirect" data-representative-client="'+orderEsc(buyer.id)+'">Editar</button>':'—')+'</td></tr>'
-  ).join('') || '<tr><td colspan="5" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
+  ).join('') || '<tr><td colspan="6" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
 
 async function loadRepresentativeClients() {
