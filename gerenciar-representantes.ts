@@ -77,6 +77,32 @@ Deno.serve(async request=>{
     try { payload = await request.json(); } catch { return json({error:'Confira os dados do cadastro.'},400); }
     if (!payload || typeof payload!=='object') return json({error:'Confira os dados do cadastro.'},400);
     const input = payload as Record<string,unknown>;
+    if (input.action==='reset_password') {
+      const id = typeof input.user_id==='string' ? input.user_id : '';
+      const password = typeof input.password==='string' ? input.password : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+        || password.length<12 || new TextEncoder().encode(password).length>72) {
+        return json({error:'Selecione um acesso válido e informe uma senha com pelo menos 12 caracteres e até 72 bytes.'},400);
+      }
+      const userUrl = projectUrl+'/auth/v1/admin/users/'+id;
+      const target = await fetch(userUrl,{headers:adminHeaders,signal:AbortSignal.timeout(7500)});
+      if (target.status===404) return json({error:'Acesso não encontrado.'},404);
+      if (!target.ok) return json({error:'Não foi possível consultar o acesso.'},502);
+      const user: AuthUser = await target.json();
+      if (user.id!==id || !accountRole(user)) return json({error:'Somente acessos de representantes e funcionários podem ser redefinidos.'},403);
+      const updated = await fetch(userUrl,{
+        method:'PUT',headers:adminHeaders,signal:AbortSignal.timeout(7500),body:JSON.stringify({password})
+      });
+      if (!updated.ok) {
+        const error = await updated.json().catch(()=>({}));
+        if (['weak_password','validation_failed','same_password'].includes(error.error_code || error.code)) {
+          return json({error:'Escolha uma nova senha forte e diferente da anterior.'},400);
+        }
+        return json({error:'Não foi possível atualizar a senha. Tente novamente.'},502);
+      }
+      return json({success:true});
+    }
+    if (input.action!==undefined) return json({error:'Ação inválida.'},400);
     const role = input.role ?? 'representative';
     if (role!=='representative' && role!=='employee') return json({error:'Selecione um perfil válido.'},400);
     const name = cleanText(input.name);
