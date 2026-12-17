@@ -793,7 +793,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" id="showShipments" aria-controls="orderShipments" aria-pressed="false">Embarque</button>
 </div>
 <section id="ordersLedger" class="order-panel" aria-labelledby="ordersLedgerTitle">
-<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Status <select id="ordersStatusFilter"><option value="abertos" selected>Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="ordersNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Status <select id="ordersStatusFilter"><option value="abertos" selected>Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
 <thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col" class="num">Kg</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Status</th><th scope="col" class="sheet-actions">Ações</th></tr></thead>
@@ -4828,6 +4828,7 @@ const orderPageSize = 30;
 let loadedOrders = [];
 let ordersLoadId = 0;
 let ordersLoading = false;
+let ordersNumberTimer;
 let selectedOrder;
 let editingSalesOrder;
 let selectedOrderIsNote = false;
@@ -5119,6 +5120,19 @@ function orderListQuery(status,limit) {
   return query;
 }
 
+function ordersNumberFilter() {
+  const raw = orderElement('ordersNumberFilter').value.trim();
+  if (!raw) return null;
+  const match = raw.match(/^(?:PV\s*-?\s*)?(\d+)$/i);
+  if (!match) return undefined;
+  const number = Number(match[1]);
+  return Number.isSafeInteger(number) && number>0 ? number : undefined;
+}
+
+function orderMatchesNumber(order,number=ordersNumberFilter()) {
+  return number===null || (number!==undefined && Number(order.number)===number);
+}
+
 function orderWeightInKg(item) {
   const value = Number(item?.unit==='kg' ? item.qty : item?.qty_kg);
   return Number.isFinite(value) && value>0 ? value : null;
@@ -5131,7 +5145,7 @@ function renderOrders() {
   orderElement('ordersOwnerHeading').hidden = !showOwner;
   orderElement('ordersTotalsLabel').colSpan = showOwner?4:3;
   const selectedStatus = orderElement('ordersStatusFilter').value;
-  const visibleOrders = loadedOrders.filter(order=>orderMatchesStatus(order,selectedStatus));
+  const visibleOrders = loadedOrders.filter(order=>orderMatchesStatus(order,selectedStatus) && orderMatchesNumber(order));
   orderElement('ordersTotalsLabel').textContent = {abertos:'Total dos pedidos em aberto exibidos',entregues:'Total dos pedidos entregues exibidos',todos:'Total dos pedidos exibidos',cancelados:'Total dos pedidos cancelados exibidos'}[selectedStatus];
   list.innerHTML = visibleOrders.map((order,index)=>{
     const items = order.items?.length ? order.items : [null];
@@ -5177,6 +5191,7 @@ function renderOrders() {
 
 async function loadOrders(append=false) {
   if (!activeSession || (append && (ordersLoading || loadedOrders.length===0))) return;
+  clearTimeout(ordersNumberTimer);
   const requestId = ++ordersLoadId;
   const status = orderElement('ordersStatus');
   const more = orderElement('ordersMore');
@@ -5185,15 +5200,24 @@ async function loadOrders(append=false) {
   status.textContent = 'Carregando pedidos…';
   try {
     const selectedStatus = orderElement('ordersStatusFilter').value;
+    const number = ordersNumberFilter();
+    if (number===undefined) {
+      loadedOrders = [];
+      renderOrders();
+      orderElement('ordersMoreBar').hidden = true;
+      status.textContent = 'Informe o número do pedido, por exemplo PV-00019 ou 19.';
+      return;
+    }
     const query = {...orderListQuery(selectedStatus,orderPageSize+1),select:'*,delivery_status:ovino_order_delivery_status(order_id)'};
-    if (append) query.number = 'lt.'+loadedOrders.at(-1).number;
+    if (number!==null) query.number = 'eq.'+number;
+    else if (append) query.number = 'lt.'+loadedOrders.at(-1).number;
     const results = await orderRequest(query);
     if (requestId!==ordersLoadId || !activeSession) return;
     loadedOrders = [...(append?loadedOrders:[]),...results.slice(0,orderPageSize)];
     renderOrders();
     orderElement('ordersMoreBar').hidden = results.length<=orderPageSize;
     const emptyMessages = {abertos:'Nenhum pedido em aberto.',entregues:'Nenhum pedido entregue.',todos:'Nenhum pedido de venda registrado.',cancelados:'Nenhum pedido cancelado.'};
-    status.textContent = loadedOrders.length ? '' : emptyMessages[selectedStatus];
+    status.textContent = loadedOrders.length ? '' : number!==null ? 'Pedido não encontrado para o status selecionado. Confira o número ou selecione Todos.' : emptyMessages[selectedStatus];
   } catch (error) {
     if (requestId===ordersLoadId) status.textContent = error.message;
   } finally {
@@ -5638,7 +5662,7 @@ function orderPdfBytes(order,isNote,customer,shipment) {
   return frigovinoPdfBytes(pages);
 }
 
-function ordersReportPdf(orders, status, admin) {
+function ordersReportPdf(orders, status, admin, number=null) {
   const pageWidth = 842;
   const pageHeight = 595;
   const left = 24;
@@ -5681,7 +5705,7 @@ function ordersReportPdf(orders, status, admin) {
     page.push('q 48 0 0 36.635 24 535 cm /Logo Do Q');
     text('Relatório de pedidos de venda',84,558,{size:19,bold:true});
     const statusName = {abertos:'Em aberto',entregues:'Entregues',todos:'Todos',cancelados:'Cancelados'}[status];
-    text('Situação: '+statusName+' · Emitido em '+orderDate.format(new Date()),84,540,{size:10});
+    text('Situação: '+statusName+(number===null?'':' · Pedido: '+orderNumber({number}))+' · Emitido em '+orderDate.format(new Date()),84,540,{size:10});
     rectangle(left,501,width,22,'0.14 0.33 0.27');
     rectangle(position[approximateColumn],501,columns[approximateColumn].width,22,'0.74 0.88 0.79');
     columns.forEach((col,index)=>cellText(col.label,index,509,{size:9,bold:true,color:index===approximateColumn?'0.12 0.27 0.20':'1 1 1'}));
@@ -6135,6 +6159,22 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
     if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
   });
 });
+orderElement('ordersNumberFilter').addEventListener('input',()=>{
+  if (!activeSession) return;
+  clearTimeout(ordersNumberTimer);
+  ++ordersLoadId;
+  ordersLoading = false;
+  orderElement('ordersMoreBar').hidden = true;
+  renderOrders();
+  orderElement('ordersStatus').textContent = 'Buscando pedido…';
+  ordersNumberTimer = setTimeout(()=>void loadOrders(),250);
+});
+orderElement('ordersNumberFilter').addEventListener('keydown',event=>{
+  if (event.key==='Enter') {
+    event.preventDefault();
+    void loadOrders();
+  }
+});
 orderElement('ordersStatusFilter').addEventListener('change',()=>{
   renderOrders();
   void loadOrders();
@@ -6146,10 +6186,16 @@ orderElement('downloadOrdersReport').addEventListener('click',async event=>{
   const session = activeSession;
   if (!session || button.disabled) return;
   const status = orderElement('ordersStatusFilter').value;
+  const number = ordersNumberFilter();
   const message = orderElement('ordersStatus');
+  if (number===undefined) {
+    message.textContent = 'Informe um número de pedido válido antes de gerar o relatório.';
+    return;
+  }
   const pageSize = 200;
   const orders = [];
   const query = {...orderListQuery(status,pageSize),select:'number,created_at,buyer,representative,items,delivery,total,cancelled_at,delivery_status:ovino_order_delivery_status(order_id)'};
+  if (number!==null) query.number = 'eq.'+number;
   button.disabled = true;
   message.textContent = 'Preparando relatório de pedidos…';
   try {
@@ -6158,14 +6204,14 @@ orderElement('downloadOrdersReport').addEventListener('click',async event=>{
       page = await orderRequest(query);
       if (activeSession!==session) return;
       orders.push(...page);
-      if (page.length===pageSize) query.number = 'lt.'+page.at(-1).number;
-    } while (page.length===pageSize);
+      if (page.length===pageSize && number===null) query.number = 'lt.'+page.at(-1).number;
+    } while (page.length===pageSize && number===null);
     if (!orders.length) {
       message.textContent = 'Nenhum pedido para exportar com o filtro selecionado.';
       return;
     }
-    const pdf = ordersReportPdf(orders,status,session.role!=='representative');
-    saveOrderFile(pdf,'FrigOvino - Relatório de pedidos - '+status+'.pdf','application/pdf');
+    const pdf = ordersReportPdf(orders,status,session.role!=='representative',number);
+    saveOrderFile(pdf,'FrigOvino - Relatório de pedidos - '+status+(number===null?'':' - '+orderNumber({number}))+'.pdf','application/pdf');
     message.textContent = '';
   } catch (error) {
     if (activeSession===session) message.textContent = error.message;
