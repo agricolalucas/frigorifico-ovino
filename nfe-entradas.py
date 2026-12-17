@@ -21,20 +21,34 @@ import zlib
 CNPJ = '05745731000180'
 ORIGIN = 'https://agricolalucas.github.io'
 AUTH = 'https://zueiatlyevcawqomkjht.supabase.co/auth/v1/user'
-SEFAZ = 'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx'
+ENVIRONMENT = os.environ.get('ENTRADAS_AMBIENTE', '1')
+if ENVIRONMENT not in ('1', '2'):
+    raise ValueError('ENTRADAS_AMBIENTE deve ser 1 (produção) ou 2 (homologação)')
+SEFAZ = ('https://hom1.nfe.fazenda.gov.br' if ENVIRONMENT == '2' else 'https://www1.nfe.fazenda.gov.br') + '/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx'
 NS = '{http://www.portalfiscal.inf.br/nfe}'
 WSDL = 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe'
-ROUTE = '/nfe/entradas'
+ROUTE = '/nfe/entradas-homologacao' if ENVIRONMENT == '2' else '/nfe/entradas'
+PORT = 8792 if ENVIRONMENT == '2' else 8791
 PAGE_SIZE = 50
 
 
 def connect():
-    db = sqlite3.connect(os.environ['ENTRADAS_DB'], timeout=1)
+    path = os.environ['ENTRADAS_DB_HOMOLOGACAO' if ENVIRONMENT == '2' else 'ENTRADAS_DB']
+    db = sqlite3.connect(path, timeout=1)
     db.row_factory = sqlite3.Row
     return db
 
 
 def initialize(db):
+    db.execute('CREATE TABLE IF NOT EXISTS fiscal_environment (id INTEGER PRIMARY KEY CHECK (id = 1), environment TEXT NOT NULL)')
+    marker = db.execute('SELECT environment FROM fiscal_environment WHERE id=1').fetchone()
+    if marker and marker['environment'] != ENVIRONMENT:
+        raise ValueError('Banco de dados pertence a outro ambiente fiscal')
+    if not marker:
+        if ENVIRONMENT == '2' and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('cursor_dfe','notes','cancellations')").fetchone():
+            raise ValueError('Homologação exige um banco de dados novo e separado da produção')
+        db.execute('INSERT INTO fiscal_environment VALUES (1,?)', (ENVIRONMENT,))
+        db.commit()
     db.executescript("""
         PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS cursor_dfe (
@@ -82,6 +96,8 @@ def document(db, xml):
         info = root.find(NS + 'NFe/' + NS + 'infNFe')
         if info is None or value(info, 'dest/CNPJ') != CNPJ:
             return False
+        if value(info, 'ide/tpAmb') != ENVIRONMENT:
+            raise ValueError('NF-e pertence a outro ambiente fiscal')
         key = info.attrib.get('Id', '').removeprefix('NFe')
         fields = (value(info, 'ide/dhEmi'), value(info, 'emit/xNome'),
                   value(info, 'emit/CNPJ') or value(info, 'emit/CPF'), value(info, 'total/ICMSTot/vNF'))
@@ -110,7 +126,7 @@ def fetch_batch(nsu):
     soap = f'''<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
       <soap:Body><nfeDistDFInteresse xmlns="{WSDL}"><nfeDadosMsg>
         <distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01">
-          <tpAmb>1</tpAmb><cUFAutor>51</cUFAutor><CNPJ>{CNPJ}</CNPJ>
+          <tpAmb>{ENVIRONMENT}</tpAmb><cUFAutor>51</cUFAutor><CNPJ>{CNPJ}</CNPJ>
           <distNSU><ultNSU>{nsu:015d}</ultNSU></distNSU>
         </distDFeInt>
       </nfeDadosMsg></nfeDistDFInteresse></soap:Body>
@@ -122,7 +138,7 @@ def fetch_batch(nsu):
     with urlopen(request, context=context, timeout=20) as response:
         root = ET.fromstring(response.read(30_000_000))
     result = root.find('.//' + NS + 'retDistDFeInt')
-    if result is None or value(result, 'tpAmb') != '1':
+    if result is None or value(result, 'tpAmb') != ENVIRONMENT:
         raise ValueError('Resposta inesperada da SEFAZ')
     return result
 
@@ -176,7 +192,7 @@ def list_notes(db, params, message):
           PAGE_SIZE + 1, offset)).fetchall()
     rows = [dict(row, number=str(int(row['key'][25:34])), series=str(int(row['key'][22:25]))) for row in notes[:PAGE_SIZE]]
     state = db.execute('SELECT * FROM cursor_dfe').fetchone()
-    return {'notes': rows, 'more': len(notes) > PAGE_SIZE, 'message': message,
+    return {'environment': ENVIRONMENT, 'notes': rows, 'more': len(notes) > PAGE_SIZE, 'message': message,
             'lastSync': state['last_sync'], 'nextSync': state['next_sync'], 'pending': state['nsu'] < state['maximum']}
 
 
@@ -265,5 +281,5 @@ if __name__ == '__main__':
     os.umask(0o077)
     with closing(connect()) as connection:
         initialize(connection)
-    server = ThreadingHTTPServer(('127.0.0.1', 8791), Handler)
+    server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
     server.serve_forever()
