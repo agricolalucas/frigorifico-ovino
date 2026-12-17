@@ -7013,9 +7013,16 @@ function initRepresentativeRegistry() {
     try {
       const context = representativeClientContext;
       const buyer = await saveDirectoryBuyer(record,context?.id);
+      const code = formatCustomerCode(buyer.customer_code);
+      const message = code?'Cliente '+code+' salvo.':'Cliente salvo.';
       sharedRegistry.close();
-      if (context?.fromOrder) useRegisteredOrderBuyer(buyer);
-      else void loadRepresentativeClients();
+      if (context?.fromOrder) {
+        useRegisteredOrderBuyer(buyer);
+        orderElement('buyerSearchStatus').textContent = message;
+      } else {
+        orderElement('representativeClientSearch').value = '';
+        await loadRepresentativeClients(message);
+      }
     } catch (error) {
       status(error.message,true);
     } finally {
@@ -8367,7 +8374,7 @@ function renderRepresentativeClients() {
   ).join('') || '<tr><td colspan="6" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
 
-async function loadRepresentativeClients() {
+async function loadRepresentativeClients(savedMessage='') {
   if (activeSession?.role!=='representative') return;
   const loadId = ++representativeClientsLoadId;
   const status = orderElement('representativeClientsStatus');
@@ -8377,9 +8384,9 @@ async function loadRepresentativeClients() {
     if (loadId!==representativeClientsLoadId || !activeSession) return;
     representativeClients = clients.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
     renderRepresentativeClients();
-    status.textContent = '';
+    status.textContent = savedMessage;
   } catch (error) {
-    if (loadId===representativeClientsLoadId) status.textContent = error.message;
+    if (loadId===representativeClientsLoadId) status.textContent = (savedMessage?savedMessage+' ':'')+error.message;
   }
 }
 
