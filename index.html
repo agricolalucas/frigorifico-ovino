@@ -3611,12 +3611,12 @@ function mountFiscalNatureLookup(form,selection) {
   const list = document.createElement('datalist');
   list.id = 'fiscalNatureOptions';
   input.setAttribute('list',list.id);
-  input.placeholder = 'Buscar ou digitar';
-  input.maxLength = 60;
+  input.placeholder = 'Buscar CFOP ou descrição';
+  input.maxLength = 68;
   const add = document.createElement('button');
   add.type = 'button';
   add.textContent = '+';
-  add.title = 'Adicionar natureza da operação';
+  add.title = 'Cadastrar CFOP e natureza da operação';
   add.setAttribute('aria-label',add.title);
   const status = document.createElement('small');
   status.className = 'fiscalNatureStatus';
@@ -3625,66 +3625,124 @@ function mountFiscalNatureLookup(form,selection) {
   field.append(cell);
   controls.append(input,add);
   let options = [];
+  let chosen;
   let saving = false;
   const resource = 'ovino_fiscal_operation_natures';
   const isCurrent = () => selectedFiscalSale === selection && input.isConnected;
-  const key = value => value.trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
+  const key = value => String(value || '').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
+  const display = row => row.cfop ? row.cfop+' — '+row.name : row.name;
   const setStatus = (message,error=false) => {
     status.textContent = message;
     status.classList.toggle('error',error);
   };
+  const cfopFields = () => [...form.querySelectorAll('[data-fiscal-group="item"] [name="cfop"]')];
+  function renderOptions() {
+    list.replaceChildren(...options.map(row=>new Option(display(row),display(row))));
+  }
   async function refresh() {
-    const rows = await orderRequest({select:'name',order:'name.asc',limit:1000},{resource});
+    const rows = await orderRequest({select:'id,cfop,name',order:'cfop.asc.nullslast,name.asc',limit:1000},{resource});
     if (!isCurrent()) return;
-    options = rows.map(row=>row.name);
-    list.replaceChildren(...options.map(name=>new Option(name,name)));
+    options = rows;
+    renderOptions();
   }
-  function choose(name) {
-    input.value = name;
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-  }
-  input.addEventListener('input',()=>setStatus(''));
-  add.addEventListener('click',async ()=>{
-    if (saving || selection.busy || !isCurrent()) return;
-    const name = input.value.trim().replace(/\s+/g,' ');
-    if (!name || name.length>60) {
-      setStatus('Digite a natureza (até 60 caracteres) e clique em +.',true);
-      input.focus();
+  function choose(row) {
+    if (!isCurrent()) return;
+    const fields = cfopFields();
+    if (row.cfop && fields.some(el=>el.value.trim() && el.value.trim()!==row.cfop) &&
+        !window.confirm('Substituir o CFOP já informado nos itens pelo código '+row.cfop+'?')) {
+      input.value = chosen?.name || '';
+      input.setCustomValidity('');
+      form.dispatchEvent(new Event('input',{bubbles:true}));
+      setStatus('Seleção cancelada.');
       return;
     }
-    const existing = options.find(value=>key(value)===key(name));
-    if (existing) {
-      choose(existing);
-      setStatus('Natureza já cadastrada.');
-      return;
-    }
-    saving = true;
-    add.disabled = true;
-    setStatus('Salvando…');
-    try {
-      await orderRequest({}, {resource,method:'POST',body:{name},prefer:'return=minimal'});
-      if (!isCurrent()) return;
-      if (key(input.value)===key(name)) choose(name);
-      try { await refresh(); } catch { /* The saved value remains available in this editor. */ }
-      if (!isCurrent()) return;
-      if (!options.some(value=>key(value)===key(name))) {
-        options.push(name);
-        list.append(new Option(name,name));
+    chosen = row;
+    input.value = row.name;
+    input.setCustomValidity('');
+    if (row.cfop) {
+      for (const el of fields) {
+        el.value = row.cfop;
+        el.dispatchEvent(new Event('input',{bubbles:true}));
       }
-      setStatus('Natureza cadastrada.');
-    } catch {
-      if (!isCurrent()) return;
-      try { await refresh(); } catch { /* Keep the typed value for manual entry. */ }
-      if (!isCurrent()) return;
-      const duplicate = options.find(value=>key(value)===key(name));
-      if (duplicate) {
-        if (key(input.value)===key(name)) choose(duplicate);
-        setStatus('Natureza já cadastrada.');
-      } else setStatus('Não foi possível cadastrar. Tente novamente.',true);
-    } finally {
-      saving = false;
-      if (isCurrent()) add.disabled = false;
     }
+    form.dispatchEvent(new Event('input',{bubbles:true}));
+    setStatus(row.cfop ? 'CFOP '+row.cfop+' · '+row.name : 'Natureza sem CFOP vinculado.');
+  }
+  input.addEventListener('input',()=>{
+    const found = options.find(row=>key(display(row))===key(input.value));
+    if (found) {
+      choose(found);
+      return;
+    }
+    chosen = undefined;
+    input.setCustomValidity(input.value.trim().length>60?'A natureza deve ter até 60 caracteres. Selecione uma opção cadastrada.':'');
+    setStatus('');
+  });
+  for (const el of cfopFields()) el.addEventListener('input',()=>{
+    if (chosen?.cfop && cfopFields().some(field=>field.value!==chosen.cfop)) {
+      setStatus('CFOP dos itens diferente da natureza selecionada. Confira antes de emitir.',true);
+    }
+  });
+  add.addEventListener('click',()=>{
+    if (saving || selection.busy || !isCurrent()) return;
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-label','Cadastrar natureza da operação');
+    dialog.innerHTML = '<div class="dialoghead"><h2>Cadastrar natureza da operação</h2><button type="button" data-close aria-label="Fechar">✕</button></div>'+
+      '<form><div class="fields"><label class="field">Número do CFOP<input name="cfop" inputmode="numeric" maxlength="4" pattern="[123567][0-9]{3}" placeholder="Ex. 5101" required></label>'+
+      '<label class="field">Descrição da natureza<input name="name" maxlength="60" required placeholder="Descrição da operação"></label></div>'+
+      '<p role="status" class="error" data-status></p><div class="formfooter"><button type="button" data-close>Cancelar</button><button type="submit" class="primary">Salvar natureza</button></div></form>';
+    document.body.append(dialog);
+    const editor = dialog.querySelector('form');
+    const message = dialog.querySelector('[data-status]');
+    const save = editor.querySelector('[type="submit"]');
+    const cfop = editor.elements.cfop;
+    const name = editor.elements.name;
+    const draft = input.value.trim();
+    if (/^[123567]\d{3}$/.test(draft)) cfop.value = draft;
+    else name.value = draft.length<=60 ? draft : '';
+    if (chosen?.cfop) cfop.value = chosen.cfop;
+    dialog.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>{if (!saving) dialog.close();}));
+    dialog.addEventListener('cancel',event=>{if (saving) event.preventDefault();});
+    dialog.addEventListener('close',()=>{dialog.remove();});
+    editor.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if (saving || !isCurrent()) return;
+      const row = {cfop:cfop.value.trim(),name:name.value.trim().replace(/\s+/g,' ')};
+      if (!/^[123567]\d{3}$/.test(row.cfop) || !row.name || row.name.length>60) {
+        message.textContent = 'Informe o CFOP com quatro dígitos e a descrição.';
+        return;
+      }
+      const duplicate = options.find(item=>item.cfop===row.cfop && key(item.name)===key(row.name));
+      if (duplicate) {
+        dialog.close();
+        choose(duplicate);
+        return;
+      }
+      saving = true;
+      add.disabled = save.disabled = true;
+      message.textContent = 'Salvando…';
+      try {
+        await orderRequest({}, {resource,method:'POST',body:row,prefer:'return=minimal'});
+        if (!isCurrent()) return;
+        options.push(row);
+        renderOptions();
+        dialog.close();
+        choose(row);
+      } catch {
+        if (isCurrent()) {
+          try { await refresh(); } catch {}
+          const existing = options.find(item=>item.cfop===row.cfop && key(item.name)===key(row.name));
+          if (existing) {
+            dialog.close();
+            choose(existing);
+          } else message.textContent = 'Não foi possível cadastrar. Tente novamente.';
+        }
+      } finally {
+        saving = false;
+        add.disabled = save.disabled = false;
+      }
+    });
+    dialog.showModal();
   });
   void refresh().catch(()=>{if (isCurrent()) setStatus('Busca indisponível. Você pode digitar a natureza.',true);});
 }
