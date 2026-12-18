@@ -304,3 +304,124 @@
 
   window.FrigOvinoFiscal = {mount:fiscalFields,collect,fillCatalog,normalizeNcm};
 })();
+
+/* Cadastro administrativo da empresa emitente. Não habilita transmissão em produção. */
+document.addEventListener('DOMContentLoaded', () => {
+  const root = document.getElementById('cadastros');
+  const switcher = root?.querySelector('.registry-switch');
+  if (!switcher || typeof registrySections === 'undefined') return;
+  const resource = 'ovino_company_fiscal_profile';
+  const crt = {simples:'1',sublimite:'2',presumido:'3',real:'3',mei:'4'};
+  const button = document.createElement('button');
+  button.type = 'button'; button.id = 'showCompanyFiscalRegistry';
+  button.textContent = 'Minha Empresa'; button.setAttribute('aria-pressed','false');
+  switcher.append(button);
+  const panel = document.createElement('section');
+  panel.id = 'companyFiscalRegistry'; panel.className = 'registrySection'; panel.hidden = true;
+  panel.innerHTML = `<div class="panelhead"><h2>Cadastro da empresa emitente</h2></div>
+  <div class="registry-tabs" role="group" aria-label="Seções da empresa">
+  <button type="button" data-company-tab="general" aria-selected="true">Dados gerais</button>
+  <button type="button" data-company-tab="fiscal" aria-selected="false">Fiscal</button>
+  <button type="button" data-company-tab="nfe" aria-selected="false">NF-e</button></div>
+  <form id="companyFiscalForm" class="registry-content" autocomplete="off" novalidate>
+  <section data-company-panel="general"><div class="fields">
+  <label class="field">CNPJ<input value="05.745.731/0001-80" readonly></label>
+  <label class="field">Razão social<input name="legal_name" maxlength="150" required></label>
+  <label class="field">Nome fantasia<input name="trade_name" maxlength="150"></label>
+  <label class="field">Logradouro<input name="street" required></label>
+  <label class="field">Número<input name="street_number" required></label>
+  <label class="field">Complemento<input name="complement"></label>
+  <label class="field">Bairro<input name="district" required></label>
+  <label class="field">Município<input name="city" required></label>
+  <label class="field">UF<input value="MT" readonly></label>
+  <label class="field">Código IBGE do município<input name="city_code" pattern="51[0-9]{5}" inputmode="numeric" required></label>
+  <label class="field">CEP (8 dígitos)<input name="zip" pattern="[0-9]{8}" inputmode="numeric" required></label>
+  <label class="field">Telefone<input name="phone" maxlength="20" inputmode="tel"></label>
+  <label class="field">E-mail<input name="email" type="email"></label>
+  </div></section>
+  <section data-company-panel="fiscal" hidden><div class="fields">
+  <label class="field">Inscrição estadual<input name="state_registration" pattern="[0-9]{2,14}" inputmode="numeric" required></label>
+  <label class="field">CNAE principal<input name="cnae" maxlength="20" placeholder="Código do CNAE"></label>
+  <label class="field">Regime tributário<select name="tax_regime" required><option value="">Selecione</option><option value="simples">Simples Nacional</option><option value="sublimite">Simples Nacional – excesso de sublimite</option><option value="presumido">Lucro Presumido</option><option value="real">Lucro Real</option><option value="mei">MEI</option></select></label>
+  <label class="field">CRT (automático)<input id="companyCrt" readonly></label>
+  <label class="field">Regime de apuração IBS/CBS<select name="ibs_cbs_regime"><option value="">Não informado</option><option value="regular">Regime regular</option><option value="simples">Regime aplicável ao Simples</option><option value="pending">A definir com a contabilidade</option></select></label>
+  </div></section>
+  <section data-company-panel="nfe" hidden><p class="formnote">Parâmetros para preparação. O ambiente de emissão permanece em homologação até a validação e ativação do servidor fiscal.</p><div class="fields">
+  <label class="field">Ambiente pretendido<select name="planned_environment"><option value="2">Homologação</option><option value="1">Produção (planejamento)</option></select></label>
+  <label class="field">Série de homologação<input type="number" name="homologation_series" min="0" max="999" step="1"></label>
+  <label class="field">Série de produção<input type="number" name="production_series" min="0" max="999" step="1"></label>
+  <label class="field">Próximo número previsto em produção<input type="number" name="production_next_number" min="1" max="999999999" step="1"></label>
+  </div><p class="formnote">Confira a numeração com o emissor anterior; o controle de sequência em produção será feito pelo servidor.</p></section>
+  <p id="companyFiscalMessage" role="status"></p>
+  <div class="formfooter"><button type="submit" id="saveCompanyFiscal" class="primary" disabled>Salvar cadastro</button></div>
+  </form>`;
+  root.append(panel);
+  registrySections.company = [panel.id,button.id];
+  const form = panel.querySelector('form');
+  const status = panel.querySelector('#companyFiscalMessage');
+  const save = panel.querySelector('#saveCompanyFiscal');
+  const fields = Array.from(form.querySelectorAll('[name]'));
+  const nullable = new Set(['tax_regime','ibs_cbs_regime']);
+  const numbers = new Set(['homologation_series','production_series','production_next_number']);
+  let loading = false, loaded = false, saving = false;
+  const choose = key => {
+    panel.querySelectorAll('[data-company-panel]').forEach(el=>{el.hidden=el.dataset.companyPanel!==key;});
+    panel.querySelectorAll('[data-company-tab]').forEach(el=>el.setAttribute('aria-selected',String(el.dataset.companyTab===key)));
+  };
+  panel.querySelectorAll('[data-company-tab]').forEach(el=>el.addEventListener('click',()=>choose(el.dataset.companyTab)));
+  const showCrt = () => { panel.querySelector('#companyCrt').value = crt[form.elements.tax_regime.value] || ''; };
+  form.elements.tax_regime.addEventListener('change',showCrt);
+  async function profile() {
+    const rows = await orderRequest({id:'eq.1',select:'*'},{resource});
+    if (rows.length!==1) throw new Error('Cadastro da empresa indisponível.');
+    return rows[0];
+  }
+  async function loadProfile() {
+    if (activeSession?.role!=='admin' || loading || saving) return;
+    const session = activeSession;
+    loading=true; loaded=false; save.disabled=true; status.textContent='Carregando cadastro…';
+    try {
+      const row = await profile();
+      if (activeSession!==session) return;
+      fields.forEach(el=>{el.value=row[el.name]??'';}); showCrt();
+      loaded=true; status.textContent='Confira os dados antes de salvar.';
+    } catch(error) { if(activeSession===session) status.textContent=error.message; }
+    finally { loading=false; save.disabled=!loaded; }
+  }
+  button.addEventListener('click',()=>{if(activeSession?.role!=='admin') return; showRegistrySection('company'); if(!loaded) void loadProfile();});
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if (activeSession?.role!=='admin'||!loaded||saving||loading) return;
+    const invalid=fields.find(el=>!el.checkValidity());
+    if(invalid){choose(invalid.closest('[data-company-panel]').dataset.companyPanel); invalid.reportValidity(); return;}
+    const body={updated_at:new Date().toISOString()};
+    for(const el of fields){const val=el.value.trim(); body[el.name]=numbers.has(el.name)?(val===''?null:Number(val)):(nullable.has(el.name)&&val===''?null:val);}
+    const session=activeSession;
+    saving=true;save.disabled=true;status.textContent='Salvando…';
+    try {
+      const rows=await orderRequest({id:'eq.1'},{method:'PATCH',body,resource});
+      if(activeSession!==session)return;
+      if(rows.length!==1)throw new Error('Cadastro não foi atualizado.');
+      status.textContent='Cadastro da empresa salvo com sucesso.';
+    }catch(error){if(activeSession===session)status.textContent=error.message;}
+    finally{saving=false;save.disabled=!loaded;}
+  });
+  // Preenche somente dados do emitente e série de homologação. Nunca muda o ambiente nem a numeração real.
+  const original = window.FrigOvinoFiscal.mount;
+  window.FrigOvinoFiscal.mount = (sale,invoiceForm) => {
+    original(sale,invoiceForm);
+    const session=activeSession;
+    if(session?.role!=='admin')return;
+    const selectors={legal_name:'[data-fiscal-group="emitente"] [name="emitente"]',state_registration:'[data-fiscal-group="emitente"] [name="ieEmitente"]',tax_regime:'[data-fiscal-group="emitente"] [name="crt"]',street:'[data-fiscal-group="enderecoEmitente"] [name="logradouro"]',street_number:'[data-fiscal-group="enderecoEmitente"] [name="numeroEndereco"]',complement:'[data-fiscal-group="enderecoEmitente"] [name="complemento"]',district:'[data-fiscal-group="enderecoEmitente"] [name="bairro"]',city:'[data-fiscal-group="enderecoEmitente"] [name="municipio"]',city_code:'[data-fiscal-group="enderecoEmitente"] [name="codigoMunicipio"]',zip:'[data-fiscal-group="enderecoEmitente"] [name="cep"]',phone:'[data-fiscal-group="enderecoEmitente"] [name="fone"]',homologation_series:'[data-fiscal-group="main"] [name="serie"]'};
+    const targets=Object.entries(selectors).map(([key,selector])=>{const el=invoiceForm.querySelector(selector);return {key,el,initial:el?.value};});
+    profile().then(row=>{
+      if(activeSession!==session)return;
+      for(const {key,el,initial} of targets){
+        if(!el?.isConnected||el.value!==initial)continue;
+        const val=key==='tax_regime'?crt[row[key]]:row[key];
+        if(val!==null&&val!==undefined&&val!=='')el.value=String(val);
+      }
+      if(targets.some(item=>item.el?.isConnected))invoiceForm.dispatchEvent(new Event('input',{bubbles:true}));
+    }).catch(()=>{});
+  };
+});
