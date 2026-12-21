@@ -859,6 +859,11 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 </section>
 </div></main>
 </section>
+<dialog id="employeeClientDialog" class="wide" aria-labelledby="employeeClientTitle">
+<div class="dialoghead"><h2 id="employeeClientTitle">Cadastro do cliente</h2><form method="dialog"><button type="submit" aria-label="Fechar cadastro">✕</button></form></div>
+<div class="registry-content"><dl class="order-facts" id="employeeClientFacts"></dl></div>
+<div class="formfooter"><form method="dialog"><button type="submit">Fechar</button></form></div>
+</dialog>
 <dialog id="companyAccessDialog" class="wide" aria-labelledby="companyAccessTitle">
 <div class="dialoghead"><h2 id="companyAccessTitle">Novo acesso</h2><button type="button" id="closeCompanyAccess" aria-label="Fechar cadastro de acesso">✕</button></div>
 <form id="companyAccessForm">
@@ -4840,17 +4845,16 @@ function enterApplication(session) {
     if (employee) {
       document.getElementById('restrictedPortalBrand').textContent = 'Portal do funcionário';
       document.getElementById('restrictedPortalTitle').textContent = 'Portal do funcionário';
-      document.getElementById('newSalesOrder').hidden = true;
-      for (const button of document.querySelectorAll('[data-representative-view]:not([data-representative-view="orders"])')) {
-        button.hidden = true;
-      }
+      document.getElementById('newRepresentativeClient').hidden = true;
+      document.getElementById('registerBuyerFromOrder').hidden = true;
+      document.querySelector('[data-representative-view="sales"]').hidden = true;
     } else {
       initRepresentativeRegistry();
     }
     document.getElementById('registerProductFromOrder').hidden = true;
     document.getElementById('newPaymentFromOrder').hidden = true;
     document.getElementById('representativeApp').hidden = false;
-    showRepresentativeView(!employee && location.hash==='#produtos'?'products':'orders');
+    showRepresentativeView(location.hash==='#produtos'?'products':'orders');
     window.addEventListener('hashchange',()=>{
       if (location.hash==='#produtos') showRepresentativeView('products');
       if (location.hash==='#pedidos') showRepresentativeView('orders');
@@ -5630,7 +5634,7 @@ function disableOrderForm(disabled) {
 
 async function saveSalesOrder(event) {
   event.preventDefault();
-  if (!activeSession || activeSession.role==='employee' || savingOrder) return;
+  if (!activeSession || savingOrder || (activeSession.role==='employee' && editingSalesOrder)) return;
   const message = orderElement('salesOrderError');
   const values = new FormData(orderForm);
   const body = Object.fromEntries(['address','payment_id','delivery','notes'].map(name=>[name,values.get(name).trim()]));
@@ -5639,7 +5643,7 @@ async function saveSalesOrder(event) {
   if (!editing) body.id = pendingOrderId;
   if (editing && body.payment_id==='legacy') delete body.payment_id;
   if (!keepLegacyBuyer && (!selectedBuyer || buyerInput.value!==selectedBuyer.name)) {
-    message.textContent = 'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
+    message.textContent = activeSession.role==='employee'?'Escolha um cliente já cadastrado.':'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
     buyerInput.focus();
     searchOrderBuyers();
     return;
@@ -6583,7 +6587,7 @@ orderElement('orderCancellationForm').addEventListener('submit',async event=>{
   }
 });
 orderElement('newSalesOrder').addEventListener('click',()=>{
-  if (!activeSession || activeSession.role==='employee') return;
+  if (!activeSession) return;
   prepareOrderForm();
   orderElement('saveSalesOrder').disabled = false;
   pendingOrderId = crypto.randomUUID();
@@ -7127,7 +7131,7 @@ function searchOrderBuyers() {
       const directory=await directoryForBuyerSearch();
       const results=directory.filter(buyer=>[buyer.name,buyer.details?.city,buyer.details?.uf,formatCustomerCode(buyer.customer_code),String(buyer.customer_code || ''),buyer.document,formatCustomerDocument(buyer.document)].some(value=>buyerSearchKey(String(value || '')).includes(key)) || (numeric && digits && String(buyer.document || '').replace(/\D/g,'').includes(digits))).sort((a,b)=>Number(String(b.customer_code)===key || formatCustomerCode(b.customer_code)===key)-Number(String(a.customer_code)===key || formatCustomerCode(a.customer_code)===key) || a.name.localeCompare(b.name,'pt-BR')).slice(0,15);
       if (version!==buyerSearchVersion) return;
-      showBuyerResults(results,!results.some(buyer=>buyerSearchKey(buyer.name)===key),
+      showBuyerResults(results,activeSession.role!=='employee' && !results.some(buyer=>buyerSearchKey(buyer.name)===key),
         results.length?'Escolha um cadastro na lista.':'Nenhum comprador encontrado.');
     } catch {
       if (version===buyerSearchVersion) showBuyerResults([],false,'Não foi possível consultar os cadastros. Tente novamente.');
@@ -7142,6 +7146,7 @@ function useBuyerChoice(index) {
     selectOrderBuyer(buyer);
     return;
   }
+  if (activeSession?.role==='employee') return;
   closeBuyerChoices();
   openBuyerRegistryFromOrder(cleanBuyerName(buyerInput.value));
 }
@@ -7152,6 +7157,7 @@ function useRegisteredOrderBuyer(buyer) {
 }
 
 orderElement('registerBuyerFromOrder').addEventListener('click',()=>{
+  if (activeSession?.role==='employee') return;
   closeBuyerChoices();
   openBuyerRegistryFromOrder(cleanBuyerName(buyerInput.value));
 });
@@ -8437,7 +8443,7 @@ function updateRepresentativeRoleForm() {
   const employee = representativeAccessForm.elements.role.value==='employee';
   orderElement('representativeFormTitle').textContent = employee?'Novo funcionário':'Novo representante';
   orderElement('representativeRoleHelp').textContent = employee
-    ? 'O funcionário pode consultar os pedidos de todos os representantes.'
+    ? 'O funcionário pode consultar clientes, produtos e todos os pedidos, e cadastrar novos pedidos.'
     : 'O representante cadastra e acompanha seus próprios pedidos.';
 }
 
@@ -8572,7 +8578,7 @@ orderElement('companyAccessesRows').addEventListener('click',async event=>{
 
 function showRepresentativeView(view) {
   const employee = activeSession?.role==='employee';
-  if (employee ? view!=='orders' : activeSession?.role!=='representative') return;
+  if (employee ? !['orders','clients','products'].includes(view) : activeSession?.role!=='representative') return;
   const sections = {orders:['orders','Pedidos de venda','Emita pedidos e acompanhe a situação dos seus registros.'],
     sales:['representativeSales','Vendas','Consulte as notas de venda geradas a partir dos seus pedidos.'],
     clients:['representativeClients','Cadastros','Consulte e cadastre clientes.'],
@@ -8581,7 +8587,7 @@ function showRepresentativeView(view) {
   for (const [id] of Object.values(sections)) orderElement(id).hidden = id!==section;
   orderElement('representativePageTitle').textContent = title;
   orderElement('representativePageDescription').textContent = employee
-    ? 'Consulte os pedidos de todos os representantes.'
+    ? ({orders:'Cadastre pedidos e acompanhe os pedidos de todos os responsáveis.',clients:'Consulte os clientes cadastrados.',products:description}[view])
     : description;
   for (const button of document.querySelectorAll('[data-representative-view]')) {
     button.setAttribute('aria-current',String(button.dataset.representativeView===view));
@@ -8624,19 +8630,19 @@ async function loadRepresentativeSales(append=false) {
 }
 
 function renderRepresentativeClients() {
-  if (activeSession?.role!=='representative') return;
+  if (!['representative','employee'].includes(activeSession?.role)) return;
   const query = buyerSearchKey(orderElement('representativeClientSearch').value);
   const customers = representativeClients.filter(buyer=>
     [formatCustomerCode(buyer.customer_code),buyer.name,buyer.details?.city,buyer.details?.uf,buyer.document,formatCustomerDocument(buyer.document),buyer.phone,buyer.details?.contactName].some(value=>buyerSearchKey(value || '').includes(query)));
   orderElement('representativeClientsRows').innerHTML = customers.map(buyer=>
     '<tr><td>'+orderEsc(formatCustomerCode(buyer.customer_code) || '—')+'</td><td><strong>'+orderEsc(buyer.name)+'</strong></td><td>'+orderEsc([buyer.details?.city,buyer.details?.uf].filter(Boolean).join(' / ') || '—')+'</td><td>'+orderEsc(formatCustomerDocument(buyer.document) || '—')+
     '</td><td>'+orderEsc([buyer.details?.contactName,buyer.phone].filter(Boolean).join(' · ') || '—')+'</td><td>'+
-    (buyer.created_by===activeSession.userId?'<button type="button" class="redirect" data-representative-client="'+orderEsc(buyer.id)+'">Editar</button>':'—')+'</td></tr>'
+    (activeSession.role==='employee'?'<button type="button" class="redirect" data-view-employee-client="'+orderEsc(buyer.id)+'">Ver cadastro</button>':buyer.created_by===activeSession.userId?'<button type="button" class="redirect" data-representative-client="'+orderEsc(buyer.id)+'">Editar</button>':'—')+'</td></tr>'
   ).join('') || '<tr><td colspan="6" class="emptyrow">Nenhum cliente encontrado.</td></tr>';
 }
 
 async function loadRepresentativeClients() {
-  if (activeSession?.role!=='representative') return;
+  if (!['representative','employee'].includes(activeSession?.role)) return;
   const loadId = ++representativeClientsLoadId;
   const status = orderElement('representativeClientsStatus');
   status.textContent = 'Carregando clientes…';
@@ -8665,6 +8671,16 @@ orderElement('representativeSalesRows').addEventListener('click',event=>{
 orderElement('newRepresentativeClient').addEventListener('click',()=>openRepresentativeRegistry('',false));
 orderElement('representativeClientSearch').addEventListener('input',renderRepresentativeClients);
 orderElement('representativeClientsRows').addEventListener('click',event=>{
+  const view = event.target.closest('[data-view-employee-client]');
+  if (view && activeSession?.role==='employee') {
+    const buyer = representativeClients.find(item=>item.id===view.dataset.viewEmployeeClient);
+    if (!buyer) return;
+    const facts = [['Código',formatCustomerCode(buyer.customer_code)],...customerPdfFacts({},buyer)];
+    orderElement('employeeClientFacts').innerHTML = facts.map(([label,value])=>'<div><dt>'+orderEsc(label)+'</dt><dd>'+orderEsc(value||'—')+'</dd></div>').join('');
+    orderElement('employeeClientDialog').showModal();
+    return;
+  }
+  if (activeSession?.role!=='representative') return;
   const button = event.target.closest('[data-representative-client]');
   if (!button) return;
   const buyer = representativeClients.find(item=>item.id===button.dataset.representativeClient);
