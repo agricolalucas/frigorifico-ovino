@@ -494,6 +494,10 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #shipmentDialog .orders-sheet{min-width:390px}
 #shipmentDialog .orders-sheet :is(th,td){vertical-align:middle}
 .shipment-weight{width:7em;padding:3px 6px;border-radius:4px;text-align:right;font-variant-numeric:tabular-nums}
+.shipment-unit-weight{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:3px 0;white-space:nowrap;font-size:12px}
+.shipment-unit-weight:first-child{margin-top:0}
+.shipment-unit-total{display:block;margin-top:4px;font-size:12px;font-weight:700}
+.shipment-legacy-weight{display:block;max-width:205px;margin:5px 0;color:#87591e;font-size:11px;white-space:normal}
 #orderQuantityTotal span{display:block;white-space:nowrap}
 .order-status-filter{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;white-space:nowrap}
 .order-status-filter select{width:auto;padding:5px 8px;font-size:13px}
@@ -906,7 +910,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <form id="shipmentForm">
 <p id="shipmentBuyer" class="formnote"></p>
 <label class="field">Data do embarque<input type="date" name="shipped_on" required></label>
-<p class="formnote">Informe o peso da balança que será usado na NF-e. Para um item que ficou fora do carregamento, informe 0.</p>
+<p class="formnote">Informe o peso da balança que será usado na NF-e. Para produtos em unidades, pese cada unidade separadamente. Informe 0 para o que não foi carregado.</p>
 <div class="tablewrap" tabindex="0" role="region" aria-label="Pesagem por produto">
 <table class="order-table orders-sheet"><thead><tr><th scope="col">Produto</th><th scope="col" class="num">Quant. do pedido</th><th scope="col" class="num">Peso previsto (kg)</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th></tr></thead>
 <tbody id="shipmentItemRows"></tbody>
@@ -5024,7 +5028,7 @@ const shipmentForm = orderElement('shipmentForm');
 const shipmentDialog = orderElement('shipmentDialog');
 const shipmentItems = orderElement('shipmentItemRows');
 const shipmentResource = 'ovino_order_shipments';
-const shipmentSelect = 'order_id,shipped_on,items,weights_kg,total_kg,revision';
+const shipmentSelect = 'order_id,shipped_on,items,weights_kg,unit_weights_kg,total_kg,revision';
 const orderWithShipment = '*,shipment:ovino_order_shipments('+shipmentSelect+')';
 let shipmentOrders = [];
 let shipmentLoadId = 0;
@@ -5125,16 +5129,33 @@ function shipmentWeight(input) {
   return /^[0-9]{1,6}(?:[,.][0-9]{1,3})?$/.test(raw) ? Number(raw.replace(',','.')) : NaN;
 }
 
+function shipmentUnitCount(item) {
+  const count = Number(item.qty);
+  return item.unit==='un' && Number.isSafeInteger(count) && count>0 ? count : null;
+}
+
+function readShipmentWeights() {
+  return Array.from(shipmentItems.rows).map(row=>{
+    const inputs = Array.from(row.querySelectorAll('input.shipment-weight'));
+    const unit = row.dataset.unitWeights==='true';
+    const individual = inputs.map(shipmentWeight);
+    const partialKg = individual.filter(Number.isFinite).reduce((sum,weight)=>sum+Math.round(weight*1000),0)/1000;
+    const kg = individual.every(Number.isFinite) ? partialKg : NaN;
+    return {row,inputs,individual,kg,partialKg,unit};
+  });
+}
+
 function updateShipmentTotal() {
   const items = editingShipment.shipment?.items || editingShipment.items;
   let grams = 0;
   let cents = 0;
   let incomplete = false;
-  Array.from(shipmentItems.rows).forEach((row,index)=>{
-    const kg = shipmentWeight(row.querySelector('input'));
+  readShipmentWeights().forEach(({row,kg,partialKg},index)=>{
     const value = kg===0?0:shipmentLineValue(items[index],kg)?.total;
     row.lastElementChild.textContent = value===undefined?'—':orderMoney.format(value/100);
-    if (Number.isFinite(kg)) grams += Math.round(kg*1000);
+    const subtotal = row.querySelector('.shipment-unit-total');
+    if (subtotal) subtotal.textContent = (Number.isFinite(kg)?'Total: ':'Parcial: ')+orderQty.format(partialKg)+' kg';
+    grams += Math.round(partialKg*1000);
     if (value===undefined) incomplete = true;
     else cents += value;
   });
@@ -5150,15 +5171,42 @@ function openShipment(order) {
   orderElement('shipmentTitle').textContent = (shipment?'Editar embarque':'Lançar embarque')+' · '+orderNumber(order);
   orderElement('shipmentBuyer').textContent = order.buyer;
   orderElement('shipmentError').textContent = '';
+  orderElement('saveShipment').disabled = false;
+  const invalidItem = items.find(item=>item.unit==='un' && (!shipmentUnitCount(item) || shipmentUnitCount(item)>1000));
+  if (invalidItem) {
+    shipmentItems.innerHTML = '';
+    orderElement('shipmentError').textContent = 'Confira a quantidade de unidades de '+invalidItem.product+'. O lançamento aceita de 1 a 1.000 unidades inteiras por item.';
+    orderElement('shipmentTotal').textContent = '—';
+    orderElement('shipmentValue').textContent = '—';
+    orderElement('saveShipment').disabled = true;
+    shipmentDialog.showModal();
+    return;
+  }
   shipmentItems.innerHTML = items.map((item,index)=>{
     const planned = orderWeightInKg(item);
     const weight = shipment?.weights_kg[index];
-    const label = orderEsc('Peso real em kg do item '+(index+1)+' · '+item.product);
-    return '<tr><th scope="row">'+orderEsc(item.product)+'</th><td class="num">'+
+    const count = shipmentUnitCount(item);
+    const stored = shipment?.unit_weights_kg?.[index];
+    const hasStored = Array.isArray(stored) && stored.length===count;
+    const input = (value,label)=>'<input class="shipment-weight" required inputmode="decimal" maxlength="10" aria-label="'+orderEsc(label)+'" value="'+
+      (value===undefined || value===null?'':orderEsc(String(value).replace('.',',')))+'">';
+    let fields;
+    if (count!==null) {
+      fields = Array.from({length:count},(_,unitIndex)=>{
+        const value = hasStored?stored[unitIndex]:count===1?weight:undefined;
+        return '<label class="shipment-unit-weight"><span>Un. '+(unitIndex+1)+'</span>'+
+          input(value,'Peso real em kg · '+item.product+' · unidade '+(unitIndex+1)+' de '+count)+'</label>';
+      }).join('')+'<output class="shipment-unit-total">Total: —</output>';
+      if (shipment && !hasStored && count>1 && weight!==undefined) {
+        fields += '<small class="shipment-legacy-weight">Peso anterior (total): '+orderQty.format(weight)+' kg. Informe o peso real de cada unidade.</small>';
+      }
+    } else {
+      fields = input(weight,'Peso real em kg do item '+(index+1)+' · '+item.product);
+    }
+    return '<tr data-unit-weights="'+(count!==null)+'"><th scope="row">'+orderEsc(item.product)+'</th><td class="num">'+
       orderQty.format(item.qty)+' '+orderEsc(item.unit)+'</td><td class="num">'+
       (planned===null?'—':orderQty.format(planned))+
-      '</td><td class="num"><input class="shipment-weight" required inputmode="decimal" maxlength="10" aria-label="'+
-      label+'" value="'+(weight===undefined?'':String(weight).replace('.',','))+'"></td><td class="num">—</td></tr>';
+      '</td><td class="num">'+fields+'</td><td class="num">—</td></tr>';
   }).join('');
   updateShipmentTotal();
   shipmentDialog.showModal();
@@ -5205,17 +5253,18 @@ shipmentForm.addEventListener('submit',async event=>{
   const session = activeSession;
   const order = editingShipment;
   const status = orderElement('shipmentError');
-  const inputs = Array.from(shipmentItems.querySelectorAll('input'));
-  const weights = inputs.map(shipmentWeight);
-  const invalid = weights.findIndex(weight=>!Number.isFinite(weight));
-  if (invalid!==-1 || !weights.some(weight=>weight>0)) {
-    status.textContent = invalid!==-1 ? 'Informe um peso válido, com até três casas decimais.' :
+  const rows = readShipmentWeights();
+  const weights = rows.map(row=>row.kg);
+  const invalid = rows.find(row=>!Number.isFinite(row.kg) || row.kg>999999);
+  if (invalid || !weights.some(weight=>weight>0)) {
+    status.textContent = invalid ? 'Informe pesos válidos, com até três casas decimais e total por item de até 999.999 kg.' :
       'O peso total carregado precisa ser maior que zero.';
-    inputs[invalid===-1?0:invalid]?.focus();
+    (invalid?.inputs.find(input=>!Number.isFinite(shipmentWeight(input))) || invalid?.inputs[0] || rows[0]?.inputs[0])?.focus();
     return;
   }
 
-  const body = {shipped_on:shipmentForm.elements.shipped_on.value,weights_kg:weights};
+  const body = {shipped_on:shipmentForm.elements.shipped_on.value,weights_kg:weights,
+    unit_weights_kg:rows.map(row=>row.unit?row.individual:null)};
   const controls = Array.from(shipmentDialog.querySelectorAll('button,input'));
   savingShipment = true;
   controls.forEach(control=>{control.disabled = true;});
