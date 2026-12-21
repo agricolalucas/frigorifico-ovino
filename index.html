@@ -4845,12 +4845,10 @@ function enterApplication(session) {
     if (employee) {
       document.getElementById('restrictedPortalBrand').textContent = 'Portal do funcionário';
       document.getElementById('restrictedPortalTitle').textContent = 'Portal do funcionário';
-      document.getElementById('newRepresentativeClient').hidden = true;
-      document.getElementById('registerBuyerFromOrder').hidden = true;
+      document.getElementById('newRepresentativeClient').textContent = '+ Novo cadastro';
       document.querySelector('[data-representative-view="sales"]').hidden = true;
-    } else {
-      initRepresentativeRegistry();
     }
+    initRepresentativeRegistry();
     document.getElementById('registerProductFromOrder').hidden = true;
     document.getElementById('newPaymentFromOrder').hidden = true;
     document.getElementById('representativeApp').hidden = false;
@@ -5643,7 +5641,7 @@ async function saveSalesOrder(event) {
   if (!editing) body.id = pendingOrderId;
   if (editing && body.payment_id==='legacy') delete body.payment_id;
   if (!keepLegacyBuyer && (!selectedBuyer || buyerInput.value!==selectedBuyer.name)) {
-    message.textContent = activeSession.role==='employee'?'Escolha um cliente já cadastrado.':'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
+    message.textContent = 'Escolha um cliente cadastrado ou use “+ Cadastrar cliente”.';
     buyerInput.focus();
     searchOrderBuyers();
     return;
@@ -6956,7 +6954,7 @@ function searchRegistryCnaes() {
       cnaeMatches = matches;
       registryCnaeResults.innerHTML = matches.map(({code,name},index)=>
         '<button type="button" data-cnae-index="'+index+'"><strong>'+orderEsc(formatCnaeCode(code))+'</strong> · '+orderEsc(name)+'</button>'
-      ).join('')+(matches.some(item=>item.code===code || buyerSearchKey(item.name)===buyerSearchKey(value))
+      ).join('')+(activeSession?.role==='employee' || matches.some(item=>item.code===code || buyerSearchKey(item.name)===buyerSearchKey(value))
         ?'':'<button type="button" class="redirect" data-add-cnae>+ Adicionar novo CNAE</button>');
       registryCnaeResults.hidden = false;
       registryCnaeMessage(matches.length?'':'Nenhum CNAE encontrado.');
@@ -6967,7 +6965,7 @@ function searchRegistryCnaes() {
 }
 
 async function saveRegistryCnae() {
-  if (registryCnaeSave.disabled || registryCnaeDraft.hidden) return;
+  if (registryCnaeSave.disabled || registryCnaeDraft.hidden || activeSession?.role==='employee') return;
   const rawCode = registryCnaeCodeInput.value.trim();
   const code = cnaeDigits(rawCode);
   const name = registryCnaeNameInput.value.trim();
@@ -7131,7 +7129,7 @@ function searchOrderBuyers() {
       const directory=await directoryForBuyerSearch();
       const results=directory.filter(buyer=>[buyer.name,buyer.details?.city,buyer.details?.uf,formatCustomerCode(buyer.customer_code),String(buyer.customer_code || ''),buyer.document,formatCustomerDocument(buyer.document)].some(value=>buyerSearchKey(String(value || '')).includes(key)) || (numeric && digits && String(buyer.document || '').replace(/\D/g,'').includes(digits))).sort((a,b)=>Number(String(b.customer_code)===key || formatCustomerCode(b.customer_code)===key)-Number(String(a.customer_code)===key || formatCustomerCode(a.customer_code)===key) || a.name.localeCompare(b.name,'pt-BR')).slice(0,15);
       if (version!==buyerSearchVersion) return;
-      showBuyerResults(results,activeSession.role!=='employee' && !results.some(buyer=>buyerSearchKey(buyer.name)===key),
+      showBuyerResults(results,!results.some(buyer=>buyerSearchKey(buyer.name)===key),
         results.length?'Escolha um cadastro na lista.':'Nenhum comprador encontrado.');
     } catch {
       if (version===buyerSearchVersion) showBuyerResults([],false,'Não foi possível consultar os cadastros. Tente novamente.');
@@ -7146,7 +7144,6 @@ function useBuyerChoice(index) {
     selectOrderBuyer(buyer);
     return;
   }
-  if (activeSession?.role==='employee') return;
   closeBuyerChoices();
   openBuyerRegistryFromOrder(cleanBuyerName(buyerInput.value));
 }
@@ -7157,7 +7154,6 @@ function useRegisteredOrderBuyer(buyer) {
 }
 
 orderElement('registerBuyerFromOrder').addEventListener('click',()=>{
-  if (activeSession?.role==='employee') return;
   closeBuyerChoices();
   openBuyerRegistryFromOrder(cleanBuyerName(buyerInput.value));
 });
@@ -7202,7 +7198,7 @@ let openBuyerRegistryFromOrder;
 let savingRepresentativeBuyer = false;
 
 function openRepresentativeRegistry(name,fromOrder=true,buyer) {
-  if (activeSession?.role!=='representative') return;
+  if (!['representative','employee'].includes(activeSession?.role) || (activeSession.role==='employee' && buyer)) return;
   if (buyer && buyer.created_by!==activeSession.userId) return;
   representativeClientContext = {fromOrder,id:buyer?.id};
   sharedRegistryForm.reset();
@@ -7267,7 +7263,7 @@ function initRepresentativeRegistry() {
   });
   sharedRegistryForm.addEventListener('submit',async event=>{
     event.preventDefault();
-    if (savingRepresentativeBuyer) return;
+    if (savingRepresentativeBuyer || (activeSession?.role==='employee' && representativeClientContext?.id)) return;
     const record = Object.fromEntries(supplierFields.map(([name])=>[name,fields[name].value.trim()]));
     record.doc = normalizeDocument(fields.doc.value);
     record.name = cleanBuyerName(record.name);
@@ -8443,7 +8439,7 @@ function updateRepresentativeRoleForm() {
   const employee = representativeAccessForm.elements.role.value==='employee';
   orderElement('representativeFormTitle').textContent = employee?'Novo funcionário':'Novo representante';
   orderElement('representativeRoleHelp').textContent = employee
-    ? 'O funcionário pode consultar clientes, produtos e todos os pedidos, e cadastrar novos pedidos.'
+    ? 'O funcionário pode consultar e cadastrar clientes, consultar produtos e todos os pedidos, e cadastrar novos pedidos.'
     : 'O representante cadastra e acompanha seus próprios pedidos.';
 }
 
@@ -8587,7 +8583,7 @@ function showRepresentativeView(view) {
   for (const [id] of Object.values(sections)) orderElement(id).hidden = id!==section;
   orderElement('representativePageTitle').textContent = title;
   orderElement('representativePageDescription').textContent = employee
-    ? ({orders:'Cadastre pedidos e acompanhe os pedidos de todos os responsáveis.',clients:'Consulte os clientes cadastrados.',products:description}[view])
+    ? ({orders:'Cadastre pedidos e acompanhe os pedidos de todos os responsáveis.',clients:'Consulte e cadastre clientes.',products:description}[view])
     : description;
   for (const button of document.querySelectorAll('[data-representative-view]')) {
     button.setAttribute('aria-current',String(button.dataset.representativeView===view));
