@@ -804,7 +804,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" id="showShipments" aria-controls="orderShipments" aria-pressed="false">Embarque</button>
 </div>
 <section id="ordersLedger" class="order-panel" aria-labelledby="ordersLedgerTitle">
-<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="ordersNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Cliente <input type="search" id="ordersBuyerFilter" placeholder="Nome do cliente" aria-label="Filtrar por nome do cliente" maxlength="120" autocomplete="off" style="width:160px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter" id="ordersOwnerFilterLabel" hidden>Responsável <input type="search" id="ordersOwnerFilter" placeholder="Nome ou e-mail" aria-label="Filtrar por responsável" maxlength="120" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Status <select id="ordersStatusFilter"><option value="abertos" selected>Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="ordersNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Cliente <input type="search" id="ordersBuyerFilter" placeholder="Nome do cliente" aria-label="Filtrar por nome do cliente" maxlength="120" autocomplete="off" style="width:160px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter" id="ordersOwnerFilterLabel" hidden>Responsável <select id="ordersOwnerFilter" aria-label="Filtrar por responsável" style="max-width:190px"><option value="">Todos</option></select></label><label class="order-status-filter">Status <select id="ordersStatusFilter"><option value="abertos" selected>Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
 <thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col" class="num">Kg</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Status</th><th scope="col" class="sheet-actions">Ações</th></tr></thead>
@@ -814,7 +814,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="footer" id="ordersMoreBar" hidden><button type="button" id="ordersMore">Carregar mais pedidos</button></div>
 </section>
 <section id="orderShipments" aria-labelledby="shipmentsTitle" hidden>
-<div class="panelhead order-toolbar"><h2 id="shipmentsTitle">Embarque</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="shipmentsNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Cliente <input type="search" id="shipmentsBuyerFilter" placeholder="Nome do cliente" aria-label="Filtrar por nome do cliente" maxlength="120" autocomplete="off" style="width:160px;padding:5px 8px;font-size:13px"></label><button type="button" id="refreshShipments">Atualizar</button></div></div>
+<div class="panelhead order-toolbar"><h2 id="shipmentsTitle">Embarque</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="shipmentsNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Cliente <input type="search" id="shipmentsBuyerFilter" placeholder="Nome do cliente" aria-label="Filtrar por nome do cliente" maxlength="120" autocomplete="off" style="width:160px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Responsável <select id="shipmentsOwnerFilter" aria-label="Filtrar embarques por responsável" style="max-width:190px"><option value="">Todos</option></select></label><button type="button" id="downloadShipmentsReport">Relatório PDF</button><button type="button" id="refreshShipments">Atualizar</button></div></div>
 <p id="shipmentsStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-labelledby="shipmentsTitle">
 <table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Responsável</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col">Produto</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th><th scope="col" class="sheet-actions">Ações</th></tr></thead><tbody id="shipmentRows"></tbody></table>
@@ -5046,8 +5046,27 @@ function openOrderSection(showShipments = !orderElement('orderShipments').hidden
   orderElement('orderShipments').hidden = !showShipments;
   orderElement('showOrdersList').setAttribute('aria-pressed',String(!showShipments));
   orderElement('showShipments').setAttribute('aria-pressed',String(showShipments));
+  if (canManageShipments()) void refreshOrderOwnerOptions();
   if (showShipments) void loadShipments();
   else void loadOrders();
+}
+
+function shipmentProducts(order) {
+  const shipment = order.shipment;
+  const grouped = new Map();
+  const items = shipment ? shipment.items : order.items;
+  (items || []).forEach((item,index)=>{
+    const kg = shipment ? Number(shipment.weights_kg[index]) : null;
+    if (shipment && !(kg>0)) return;
+    const key = item.product_id || item.code || item.product;
+    const previous = grouped.get(key);
+    if (previous) {
+      if (shipment) previous.grams += Math.round(kg*1000);
+    } else grouped.set(key,{name:item.product || '—',grams:shipment ? Math.round(kg*1000) : null});
+  });
+  const products = [...grouped.values()];
+  if (!products.length) products.push({name:'—',grams:null});
+  return products;
 }
 
 function renderShipments() {
@@ -5058,19 +5077,7 @@ function renderShipments() {
       try { total = orderMoney.format(invoiceShipmentItems(shipment).total/100); }
       catch { total = 'Conferir preço'; }
     }
-    const grouped = new Map();
-    const items = shipment ? shipment.items : order.items;
-    (items || []).forEach((item,index)=>{
-      const kg = shipment ? Number(shipment.weights_kg[index]) : null;
-      if (shipment && !(kg>0)) return;
-      const key = item.product_id || item.code || item.product;
-      const previous = grouped.get(key);
-      if (previous) {
-        if (shipment) previous.grams += Math.round(kg*1000);
-      } else grouped.set(key,{name:item.product || '—',grams:shipment ? Math.round(kg*1000) : null});
-    });
-    const products = [...grouped.values()];
-    if (!products.length) products.push({name:'—',grams:null});
+    const products = shipmentProducts(order);
     const span = ' rowspan="'+(products.length+(shipment?1:0))+'"';
     const shade = orderIndex%2?' class="sheet-alternate"':'';
     const identity = '<td'+span+'><strong>'+orderNumber(order)+'</strong></td><td'+span+'>'+orderEsc(order.buyer)+
@@ -5100,6 +5107,7 @@ async function loadShipments(append=false) {
   try {
     const number = ordersNumberFilter('shipmentsNumberFilter');
     const buyer = ordersBuyerFilter('shipmentsBuyerFilter');
+    const owner = ordersOwnerFilter('shipmentsOwnerFilter');
     if (number===undefined) {
       shipmentOrders = [];
       renderShipments();
@@ -5109,6 +5117,7 @@ async function loadShipments(append=false) {
     }
     const query = {...orderListQuery('ativos',orderPageSize+1),select:orderWithShipment};
     orderBuyerQuery(query,buyer);
+    orderOwnerQuery(query,owner);
     if (number!==null) query.number = 'eq.'+number;
     else if (append) query.number = 'lt.'+shipmentOrders.at(-1).number;
     const orders = await orderRequest(query);
@@ -5116,7 +5125,7 @@ async function loadShipments(append=false) {
     shipmentOrders = [...(append ? shipmentOrders : []),...orders.slice(0,orderPageSize)];
     renderShipments();
     orderElement('shipmentsMoreBar').hidden = orders.length<=orderPageSize;
-    status.textContent = shipmentOrders.length ? '' : (number!==null || buyer) ? 'Nenhum embarque encontrado com os filtros selecionados.' : 'Nenhum pedido ativo para embarque.';
+    status.textContent = shipmentOrders.length ? '' : (number!==null || buyer || owner) ? 'Nenhum embarque encontrado com os filtros selecionados.' : 'Nenhum pedido ativo para embarque.';
   } catch (error) {
     if (request===shipmentLoadId && activeSession===session) status.textContent = error.message;
   } finally {
@@ -5232,7 +5241,16 @@ for (const id of ['shipmentsNumberFilter','shipmentsBuyerFilter']) {
     }
   });
 }
-orderElement('refreshShipments').addEventListener('click',()=>void loadShipments());
+orderElement('shipmentsOwnerFilter').addEventListener('change',()=>{
+  shipmentOrders = [];
+  renderShipments();
+  orderElement('shipmentsMoreBar').hidden = true;
+  void loadShipments();
+});
+orderElement('refreshShipments').addEventListener('click',()=>{
+  void refreshOrderOwnerOptions();
+  void loadShipments();
+});
 orderElement('shipmentsMore').addEventListener('click',()=>void loadShipments(true));
 orderElement('shipmentRows').addEventListener('click',event=>{
   const button = event.target.closest('[data-shipment-order],[data-shipment-pdf]');
@@ -5401,16 +5419,59 @@ function orderBuyerQuery(query,buyer) {
   if (buyer) query.buyer = 'ilike.%'+buyer.replace(/[\\%_]/g,char=>'\\'+char).replaceAll('*','%')+'%';
 }
 
-function ordersOwnerFilter() {
-  return canManageShipments() ? orderElement('ordersOwnerFilter').value.trim() : '';
+let ownerOptionsRequest = null;
+async function refreshOrderOwnerOptions() {
+  if (!canManageShipments()) return;
+  const session = activeSession;
+  if (ownerOptionsRequest?.session===session) return ownerOptionsRequest.promise;
+  const request = {session};
+  ownerOptionsRequest = request;
+  const selects = ['ordersOwnerFilter','shipmentsOwnerFilter'].map(orderElement);
+  selects.forEach(select=>{select.title='Carregando responsáveis…';});
+  request.promise = (async()=>{
+    try {
+      const owners = new Set();
+      const pageSize = 200;
+      const query = {select:'number,representative',order:'number.desc',limit:pageSize};
+      let page;
+      do {
+        page = await orderRequest(query);
+        if (activeSession!==session) return;
+        for (const order of page) if (order.representative) owners.add(order.representative);
+        if (page.length===pageSize) query.number='lt.'+page.at(-1).number;
+      } while (page.length===pageSize);
+      const sorted = [...owners].sort((a,b)=>a.localeCompare(b,'pt-BR',{sensitivity:'base'}));
+      selects.forEach(select=>{
+        const selected = select.value;
+        select.replaceChildren(new Option('Todos',''),...sorted.map(owner=>new Option(owner,owner)));
+        if (selected && !owners.has(selected)) select.add(new Option(selected,selected));
+        select.value = selected;
+        select.title = '';
+      });
+    } catch (error) {
+      if (activeSession===session) {
+        selects.forEach(select=>{
+          select.title='Não foi possível carregar responsáveis. Use Atualizar para tentar novamente.';
+          if (select.options.length===1) select.options[0].textContent='Todos (falha ao carregar)';
+        });
+      }
+    } finally {
+      if (ownerOptionsRequest===request) ownerOptionsRequest=null;
+    }
+  })();
+  return request.promise;
+}
+
+function ordersOwnerFilter(id='ordersOwnerFilter') {
+  return canManageShipments() ? orderElement(id).value : '';
 }
 
 function orderMatchesOwner(order,owner=ordersOwnerFilter()) {
-  return !owner || String(order.representative || '').toLocaleLowerCase('pt-BR').includes(owner.toLocaleLowerCase('pt-BR'));
+  return !owner || order.representative===owner;
 }
 
 function orderOwnerQuery(query,owner) {
-  if (owner) query.representative = 'ilike.%'+owner.replace(/[\\%_*]/g,char=>'\\'+char)+'%';
+  if (owner) query.representative = 'eq.'+owner;
 }
 
 function orderWeightInKg(item) {
@@ -5865,6 +5926,7 @@ function orderPdfBytes(order,isNote,customer,shipment) {
   addPage();
   factsSection('Dados do cliente',customerPdfFacts(order,customer));
   const orderFacts = [
+    ...(shipment?[['Responsável',order.representative || '—']]:[]),
     ['Data do pedido',orderDate.format(new Date(order.created_at))],
     ['Entrega prevista',orderDay(order.delivery)],
     ['Endereço de entrega',order.address],
@@ -6065,6 +6127,92 @@ function ordersReportPdf(orders, status, admin, number=null, owner='') {
 
   pages.forEach((commands,index)=>{
     page = commands;
+    text((index+1)+' / '+pages.length,left+width,24,{size:8,right:true});
+  });
+  return frigovinoPdfBytes(pages,{pageWidth,pageHeight});
+}
+
+function shipmentsReportPdf(orders,number=null,owner='',buyer='') {
+  const pageWidth=842, pageHeight=595, left=24;
+  const columns=[
+    {label:'Pedido',width:66},{label:'Comprador',width:130},{label:'Responsável',width:126},
+    {label:'Entrega',width:65},{label:'Embarque',width:65},{label:'Produto',width:165},
+    {label:'Peso real (kg)',width:85,right:true},{label:'Total real (R$)',width:92,right:true}
+  ];
+  const width=columns.reduce((sum,col)=>sum+col.width,0);
+  const positions=columns.map((_,i)=>left+columns.slice(0,i).reduce((sum,col)=>sum+col.width,0));
+  const pages=[];
+  let page,y;
+  let totalGrams=0,totalCents=0,incomplete=false;
+  const rectangle=(x,bottom,w,h,color)=>page.push(color+' rg '+x+' '+bottom+' '+w+' '+h+' re f');
+  function text(value,x,baseline,{size=9,bold=false,color='0.12 0.21 0.18',right=false}={}) {
+    const start=right?x-orderPdfTextWidth(value,size,bold?'bold':'body'):x;
+    page.push('BT '+color+' rg /'+(bold?'Bold':'Body')+' '+size+' Tf 1 0 0 1 '+start.toFixed(2)+' '+baseline+' Tm ('+orderPdfString(value)+') Tj ET');
+  }
+  function cell(value,column,baseline,opts={}) {
+    const col=columns[column];
+    text(value,positions[column]+(col.right?col.width-6:6),baseline,{...opts,right:col.right});
+  }
+  function newPage() {
+    page=[]; pages.push(page);
+    page.push('q 48 0 0 36.635 24 535 cm /Logo Do Q');
+    text('Relatório de embarques',84,558,{size:19,bold:true});
+    const filters='Responsável: '+(owner||'Todos')+(number===null?'':' · Pedido: '+orderNumber({number}))+(buyer?' · Cliente: '+buyer:'');
+    const lines=orderPdfWrap(filters,width-60,9);
+    text('Emitido em '+orderDate.format(new Date())+' · Pedidos ativos',84,540,{size:10});
+    lines.forEach((line,i)=>text(line,84,526-i*11,{size:9}));
+    y=501-lines.length*11;
+    rectangle(left,y,width,22,'0.14 0.33 0.27');
+    columns.forEach((col,i)=>cell(col.label,i,y+8,{size:8.5,bold:true,color:'1 1 1'}));
+  }
+  newPage();
+  orders.forEach((order,orderIndex)=>{
+    const shipment=order.shipment;
+    const products=shipmentProducts(order);
+    let amount='—';
+    if (shipment) {
+      totalGrams+=Math.round(Number(shipment.total_kg)*1000);
+      try {
+        const cents=invoiceShipmentItems(shipment).total;
+        totalCents+=cents;
+        amount=orderMoney.format(cents/100);
+      } catch { amount='Conferir preço'; incomplete=true; }
+    }
+    const rowValues=(product,showOrder)=>[
+      showOrder?orderNumber(order):'',showOrder?(order.buyer||'—'):'',showOrder?(order.representative||'—'):'',
+      showOrder?orderDay(order.delivery):'',showOrder?(shipment?orderDay(shipment.shipped_on):'A embarcar'):'',
+      product.name,product.grams===null?'—':orderQty.format(product.grams/1000),showOrder?amount:''
+    ].map((value,i)=>orderPdfWrap(value,columns[i].width-12,9));
+    products.forEach((product,index)=>{
+      let cells=rowValues(product,index===0);
+      const heightFor=cells=>Math.max(22,...cells.map(lines=>lines.length*11+8));
+      let height=heightFor(cells);
+      if (y-height<46) {
+        newPage();
+        cells=rowValues(product,true);
+        height=heightFor(cells);
+      }
+      if (orderIndex%2) rectangle(left,y-height,width,height,'0.95 0.97 0.96');
+      cells.forEach((lines,i)=>lines.forEach((line,j)=>cell(line,i,y-13-j*11,{bold:i===7})));
+      y-=height;
+      page.push('0.82 0.87 0.84 RG 0.4 w '+left+' '+y+' m '+(left+width)+' '+y+' l S');
+    });
+    if (shipment) {
+      if (y-22<46) newPage();
+      rectangle(left,y-22,width,22,'0.88 0.94 0.90');
+      text(orderNumber(order)+' · Total do pedido',left+6,y-14,{bold:true});
+      cell(orderQty.format(shipment.total_kg),6,y-14,{bold:true});
+      y-=22;
+    }
+  });
+  if (y<87) newPage();
+  rectangle(left,y-26,width,26,'0.74 0.88 0.79');
+  text('Total real dos embarques do relatório',left+6,y-16,{bold:true});
+  cell(orderQty.format(totalGrams/1000)+' kg',6,y-16,{bold:true});
+  cell(orderMoney.format(totalCents/100),7,y-16,{bold:true});
+  if (incomplete) text('Total em R$ parcial: há embarques com preço a conferir.',left+6,y-39,{size:8});
+  pages.forEach((commands,index)=>{
+    page=commands;
     text((index+1)+' / '+pages.length,left+width,24,{size:8,right:true});
   });
   return frigovinoPdfBytes(pages,{pageWidth,pageHeight});
@@ -6446,7 +6594,7 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
     if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
   });
 });
-for (const filterId of ['ordersNumberFilter','ordersBuyerFilter','ordersOwnerFilter']) {
+for (const filterId of ['ordersNumberFilter','ordersBuyerFilter']) {
 orderElement(filterId).addEventListener('input',()=>{
   if (!activeSession) return;
   clearTimeout(ordersNumberTimer);
@@ -6468,7 +6616,15 @@ orderElement('ordersStatusFilter').addEventListener('change',()=>{
   renderOrders();
   void loadOrders();
 });
-orderElement('refreshOrders').addEventListener('click',()=>loadOrders());
+orderElement('ordersOwnerFilter').addEventListener('change',()=>{
+  if (!canManageShipments()) return;
+  renderOrders();
+  void loadOrders();
+});
+orderElement('refreshOrders').addEventListener('click',()=>{
+  void refreshOrderOwnerOptions();
+  void loadOrders();
+});
 orderElement('ordersMore').addEventListener('click',()=>loadOrders(true));
 orderElement('downloadOrdersReport').addEventListener('click',async event=>{
   const button = event.currentTarget;
@@ -6511,6 +6667,48 @@ orderElement('downloadOrdersReport').addEventListener('click',async event=>{
     button.disabled = false;
   }
 });
+orderElement('downloadShipmentsReport').addEventListener('click',async event=>{
+  const button=event.currentTarget;
+  const session=activeSession;
+  if (!canManageShipments() || button.disabled) return;
+  const number=ordersNumberFilter('shipmentsNumberFilter');
+  const buyer=ordersBuyerFilter('shipmentsBuyerFilter');
+  const owner=ordersOwnerFilter('shipmentsOwnerFilter');
+  const message=orderElement('shipmentsStatus');
+  if (number===undefined) {
+    message.textContent='Informe um número de pedido válido antes de gerar o relatório.';
+    return;
+  }
+  const pageSize=200;
+  const query={...orderListQuery('ativos',pageSize),select:'number,buyer,representative,delivery,items,shipment:ovino_order_shipments('+shipmentSelect+')'};
+  orderBuyerQuery(query,buyer);
+  orderOwnerQuery(query,owner);
+  if (number!==null) query.number='eq.'+number;
+  button.disabled=true;
+  message.textContent='Preparando relatório de embarques…';
+  try {
+    const orders=[];
+    let page;
+    do {
+      page=await orderRequest(query);
+      if (activeSession!==session) return;
+      orders.push(...page);
+      if (page.length===pageSize && number===null) query.number='lt.'+page.at(-1).number;
+    } while (page.length===pageSize && number===null);
+    if (!orders.length) {
+      message.textContent='Nenhum embarque para exportar com os filtros selecionados.';
+      return;
+    }
+    const pdf=shipmentsReportPdf(orders,number,owner,buyer);
+    saveOrderFile(pdf,'FrigOvino - Relatório de embarques'+(number===null?'':' - '+orderNumber({number}))+'.pdf','application/pdf');
+    message.textContent='';
+  } catch (error) {
+    if (activeSession===session) message.textContent=error.message;
+  } finally {
+    button.disabled=false;
+  }
+});
+
 orderElement('addSalesOrderItem').addEventListener('click',()=>addOrderItem()?.focus());
 orderItems.addEventListener('input',updateOrderTotal);
 orderItems.addEventListener('click',event=>{
