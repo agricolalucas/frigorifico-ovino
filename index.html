@@ -488,7 +488,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 .order-workspace .panelhead .actions{gap:5px}
 .order-workspace .panelhead button,.order-workspace .footer button{padding:4px 8px;font-size:12px}
 .order-workspace .footer{padding:6px 10px}
-#orderShipments .orders-sheet{min-width:680px}
+#orderShipments .orders-sheet{min-width:820px}
 #orderShipments tbody .shipment-weight-total td{background:#e6f2e9;border-top:1px solid #b8cfc0;color:#164a3b}
 #shipmentDialog .tablewrap{max-height:50vh}
 #shipmentDialog .orders-sheet{min-width:390px}
@@ -497,6 +497,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 #orderQuantityTotal span{display:block;white-space:nowrap}
 .order-status-filter{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;white-space:nowrap}
 .order-status-filter select{width:auto;padding:5px 8px;font-size:13px}
+.order-status-filter[hidden]{display:none}
 #downloadBlankCustomerPdf{margin-right:auto}
 #supplierForm:has(select[name=registryRole] option[value=supplier]:checked) #downloadBlankCustomerPdf{display:none}
 @media(max-width:500px){#downloadBlankCustomerPdf{margin-right:0;flex-basis:100%}}
@@ -799,7 +800,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <button type="button" id="showShipments" aria-controls="orderShipments" aria-pressed="false">Embarque</button>
 </div>
 <section id="ordersLedger" class="order-panel" aria-labelledby="ordersLedgerTitle">
-<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="ordersNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Cliente <input type="search" id="ordersBuyerFilter" placeholder="Nome do cliente" aria-label="Filtrar por nome do cliente" maxlength="120" autocomplete="off" style="width:160px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Status <select id="ordersStatusFilter"><option value="abertos" selected>Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
+<div class="panelhead order-toolbar"><h2 id="ordersLedgerTitle">Registro de pedidos</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="ordersNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Cliente <input type="search" id="ordersBuyerFilter" placeholder="Nome do cliente" aria-label="Filtrar por nome do cliente" maxlength="120" autocomplete="off" style="width:160px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter" id="ordersOwnerFilterLabel" hidden>Responsável <input type="search" id="ordersOwnerFilter" placeholder="Nome ou e-mail" aria-label="Filtrar por responsável" maxlength="120" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Status <select id="ordersStatusFilter"><option value="abertos" selected>Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option><option value="cancelados">Cancelados</option></select></label><button type="button" id="downloadOrdersReport">Relatório PDF</button><button type="button" id="refreshOrders">Atualizar</button><button class="primary" type="button" id="newSalesOrder">+ Novo pedido</button></div></div>
 <p id="ordersStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-label="Pedidos de venda"><table class="order-table orders-sheet">
 <thead><tr><th scope="col">Pedido / Data</th><th scope="col">Comprador</th><th scope="col" id="ordersOwnerHeading" hidden>Responsável</th><th scope="col">Produto</th><th scope="col" class="num">Quant.</th><th scope="col" class="num">Kg</th><th scope="col">Entrega</th><th scope="col" class="num">Total</th><th scope="col">Situação</th><th scope="col">Status</th><th scope="col" class="sheet-actions">Ações</th></tr></thead>
@@ -812,7 +813,7 @@ fieldset.slaughterPane{border:0;margin:0;padding:0;min-width:0}
 <div class="panelhead order-toolbar"><h2 id="shipmentsTitle">Embarque</h2><div class="actions"><label class="order-status-filter">Pedido <input type="search" id="shipmentsNumberFilter" placeholder="PV-00019 ou 19" aria-label="Filtrar por número do pedido" maxlength="24" autocomplete="off" style="width:150px;padding:5px 8px;font-size:13px"></label><label class="order-status-filter">Cliente <input type="search" id="shipmentsBuyerFilter" placeholder="Nome do cliente" aria-label="Filtrar por nome do cliente" maxlength="120" autocomplete="off" style="width:160px;padding:5px 8px;font-size:13px"></label><button type="button" id="refreshShipments">Atualizar</button></div></div>
 <p id="shipmentsStatus" class="order-message" role="status"></p>
 <div class="tablewrap orders-sheet-wrap" tabindex="0" role="region" aria-labelledby="shipmentsTitle">
-<table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col">Produto</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th><th scope="col" class="sheet-actions">Ações</th></tr></thead><tbody id="shipmentRows"></tbody></table>
+<table class="order-table orders-sheet"><thead><tr><th scope="col">Pedido</th><th scope="col">Comprador</th><th scope="col">Responsável</th><th scope="col">Entrega prevista</th><th scope="col">Data do embarque</th><th scope="col">Produto</th><th scope="col" class="num">Peso real (kg)</th><th scope="col" class="num">Total real (R$)</th><th scope="col" class="sheet-actions">Ações</th></tr></thead><tbody id="shipmentRows"></tbody></table>
 </div>
 <div class="footer" id="shipmentsMoreBar" hidden><button type="button" id="shipmentsMore">Carregar mais pedidos</button></div>
 </section>
@@ -4820,6 +4821,7 @@ function enterApplication(session) {
   loginForm.reset();
   loginScreen.hidden = true;
   orderElement('orderSections').hidden = !canManageShipments();
+  orderElement('ordersOwnerFilterLabel').hidden = !canManageShipments();
   if (session.role==='admin') {
     startOvino();
     document.getElementById('ovinoApp').hidden = false;
@@ -5068,7 +5070,7 @@ function renderShipments() {
     const span = ' rowspan="'+(products.length+(shipment?1:0))+'"';
     const shade = orderIndex%2?' class="sheet-alternate"':'';
     const identity = '<td'+span+'><strong>'+orderNumber(order)+'</strong></td><td'+span+'>'+orderEsc(order.buyer)+
-      '</td><td'+span+'>'+orderDay(order.delivery)+'</td><td'+span+'>'+orderDay(shipment?.shipped_on)+'</td>';
+      '</td><td'+span+' class="sheet-owner">'+orderEsc(order.representative || '—')+'</td><td'+span+'>'+orderDay(order.delivery)+'</td><td'+span+'>'+orderDay(shipment?.shipped_on)+'</td>';
     const actions = '<td'+span+' class="num"><strong>'+total+'</strong></td><td'+span+' class="sheet-actions"><div class="order-actions">'+
       '<button type="button" data-shipment-order="'+orderEsc(order.id)+'">'+(shipment?'Editar embarque':'Lançar embarque')+'</button>'+
       (shipment?'<button type="button" data-shipment-pdf="'+orderEsc(order.id)+'" aria-label="PDF do embarque '+orderNumber(order)+'">PDF</button>':'')+
@@ -5350,6 +5352,18 @@ function orderBuyerQuery(query,buyer) {
   if (buyer) query.buyer = 'ilike.%'+buyer.replace(/[\\%_]/g,char=>'\\'+char).replaceAll('*','%')+'%';
 }
 
+function ordersOwnerFilter() {
+  return canManageShipments() ? orderElement('ordersOwnerFilter').value.trim() : '';
+}
+
+function orderMatchesOwner(order,owner=ordersOwnerFilter()) {
+  return !owner || String(order.representative || '').toLocaleLowerCase('pt-BR').includes(owner.toLocaleLowerCase('pt-BR'));
+}
+
+function orderOwnerQuery(query,owner) {
+  if (owner) query.representative = 'ilike.%'+owner.replace(/[\\%_*]/g,char=>'\\'+char)+'%';
+}
+
 function orderWeightInKg(item) {
   const value = Number(item?.unit==='kg' ? item.qty : item?.qty_kg);
   return Number.isFinite(value) && value>0 ? value : null;
@@ -5362,7 +5376,7 @@ function renderOrders() {
   orderElement('ordersOwnerHeading').hidden = !showOwner;
   orderElement('ordersTotalsLabel').colSpan = showOwner?4:3;
   const selectedStatus = orderElement('ordersStatusFilter').value;
-  const visibleOrders = loadedOrders.filter(order=>orderMatchesStatus(order,selectedStatus) && orderMatchesNumber(order) && orderMatchesBuyer(order));
+  const visibleOrders = loadedOrders.filter(order=>orderMatchesStatus(order,selectedStatus) && orderMatchesNumber(order) && orderMatchesBuyer(order) && orderMatchesOwner(order));
   orderElement('ordersTotalsLabel').textContent = {abertos:'Total dos pedidos em aberto exibidos',entregues:'Total dos pedidos entregues exibidos',todos:'Total dos pedidos exibidos',cancelados:'Total dos pedidos cancelados exibidos'}[selectedStatus];
   list.innerHTML = visibleOrders.map((order,index)=>{
     const items = order.items?.length ? order.items : [null];
@@ -5427,7 +5441,9 @@ async function loadOrders(append=false) {
     }
     const query = {...orderListQuery(selectedStatus,orderPageSize+1),select:'*,delivery_status:ovino_order_delivery_status(order_id)'};
     const buyer = ordersBuyerFilter();
+    const owner = ordersOwnerFilter();
     orderBuyerQuery(query,buyer);
+    orderOwnerQuery(query,owner);
     if (number!==null) query.number = 'eq.'+number;
     else if (append) query.number = 'lt.'+loadedOrders.at(-1).number;
     const results = await orderRequest(query);
@@ -5436,7 +5452,7 @@ async function loadOrders(append=false) {
     renderOrders();
     orderElement('ordersMoreBar').hidden = results.length<=orderPageSize;
     const emptyMessages = {abertos:'Nenhum pedido em aberto.',entregues:'Nenhum pedido entregue.',todos:'Nenhum pedido de venda registrado.',cancelados:'Nenhum pedido cancelado.'};
-    status.textContent = loadedOrders.length ? '' : (number!==null || buyer) ? 'Nenhum pedido encontrado com os filtros selecionados.' : emptyMessages[selectedStatus];
+    status.textContent = loadedOrders.length ? '' : (number!==null || buyer || owner) ? 'Nenhum pedido encontrado com os filtros selecionados.' : emptyMessages[selectedStatus];
   } catch (error) {
     if (requestId===ordersLoadId) status.textContent = error.message;
   } finally {
@@ -5881,7 +5897,7 @@ function orderPdfBytes(order,isNote,customer,shipment) {
   return frigovinoPdfBytes(pages);
 }
 
-function ordersReportPdf(orders, status, admin, number=null) {
+function ordersReportPdf(orders, status, admin, number=null, owner='') {
   const pageWidth = 842;
   const pageHeight = 595;
   const left = 24;
@@ -5925,10 +5941,13 @@ function ordersReportPdf(orders, status, admin, number=null) {
     text('Relatório de pedidos de venda',84,558,{size:19,bold:true});
     const statusName = {abertos:'Em aberto',entregues:'Entregues',todos:'Todos',cancelados:'Cancelados'}[status];
     text('Situação: '+statusName+(number===null?'':' · Pedido: '+orderNumber({number}))+' · Emitido em '+orderDate.format(new Date()),84,540,{size:10});
-    rectangle(left,501,width,22,'0.14 0.33 0.27');
-    rectangle(position[approximateColumn],501,columns[approximateColumn].width,22,'0.74 0.88 0.79');
-    columns.forEach((col,index)=>cellText(col.label,index,509,{size:9,bold:true,color:index===approximateColumn?'0.12 0.27 0.20':'1 1 1'}));
-    y = 501;
+    const ownerLines = owner ? orderPdfWrap('Responsável: '+owner,width-60,9) : [];
+    ownerLines.forEach((line,index)=>text(line,84,526-index*11,{size:9}));
+    const tableBottom = 501-ownerLines.length*11;
+    rectangle(left,tableBottom,width,22,'0.14 0.33 0.27');
+    rectangle(position[approximateColumn],tableBottom,columns[approximateColumn].width,22,'0.74 0.88 0.79');
+    columns.forEach((col,index)=>cellText(col.label,index,tableBottom+8,{size:9,bold:true,color:index===approximateColumn?'0.12 0.27 0.20':'1 1 1'}));
+    y = tableBottom;
   }
 
   function rowContent(order,item,showOrder,orderWeight) {
@@ -6378,7 +6397,7 @@ orderElement('newSalesOrder').addEventListener('click',()=>{
     if (orderDialog.open) orderElement('salesOrderError').textContent = 'Não foi possível consultar os produtos. Clique no campo de busca para tentar novamente.';
   });
 });
-for (const filterId of ['ordersNumberFilter','ordersBuyerFilter']) {
+for (const filterId of ['ordersNumberFilter','ordersBuyerFilter','ordersOwnerFilter']) {
 orderElement(filterId).addEventListener('input',()=>{
   if (!activeSession) return;
   clearTimeout(ordersNumberTimer);
@@ -6416,7 +6435,9 @@ orderElement('downloadOrdersReport').addEventListener('click',async event=>{
   const pageSize = 200;
   const orders = [];
   const query = {...orderListQuery(status,pageSize),select:'number,created_at,buyer,representative,items,delivery,total,cancelled_at,delivery_status:ovino_order_delivery_status(order_id)'};
+  const owner = ordersOwnerFilter();
   orderBuyerQuery(query,ordersBuyerFilter());
+  orderOwnerQuery(query,owner);
   if (number!==null) query.number = 'eq.'+number;
   button.disabled = true;
   message.textContent = 'Preparando relatório de pedidos…';
@@ -6432,7 +6453,7 @@ orderElement('downloadOrdersReport').addEventListener('click',async event=>{
       message.textContent = 'Nenhum pedido para exportar com o filtro selecionado.';
       return;
     }
-    const pdf = ordersReportPdf(orders,status,session.role!=='representative',number);
+    const pdf = ordersReportPdf(orders,status,session.role!=='representative',number,owner);
     saveOrderFile(pdf,'FrigOvino - Relatório de pedidos - '+status+(number===null?'':' - '+orderNumber({number}))+'.pdf','application/pdf');
     message.textContent = '';
   } catch (error) {
